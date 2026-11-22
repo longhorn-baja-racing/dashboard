@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.lbrlog
+# Written by src-tauri/build.rs from icons/*.hex.
+src-tauri/icons/*.png
+src-tauri/icons/*.ico

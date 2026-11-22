@@ -1,0 +1,13 @@
+[package]
+name = "lbr-core"
+version = "0.1.0"
+description = "Decoder and columnar session store for Longhorn Baja Racing telemetry"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+crc32fast = "1"
+memmap2 = "0.9"

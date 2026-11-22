@@ -1,0 +1,587 @@
+{
+ "records": [
+  {
+   "offset": 0,
+   "type": "SESSION",
+   "format_version": 1,
+   "protocol_version": 5,
+   "fw_version": 512,
+   "catalog_hash": 1222068407,
+   "config_crc": 777070580,
+   "node_id": 6,
+   "reset_reason": 5,
+   "boot_count": 42,
+   "start_time_us": 1500000,
+   "config_text": "node=central\nnode_id=6\ncan_bitrate=500000\n"
+  },
+  {
+   "offset": 84,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 794,
+    "name": "IMU_CH_ACCEL_Z",
+    "source": 1,
+    "type": "f32",
+    "valid": true,
+    "synced": true,
+    "seq_inferred": false,
+    "seq": 0,
+    "t_us": 1000000,
+    "value_bits": "c11ce80a"
+   }
+  },
+  {
+   "offset": 114,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 1536,
+    "name": "GPS_LATITUDE",
+    "source": 6,
+    "type": "i32",
+    "valid": true,
+    "synced": true,
+    "seq_inferred": false,
+    "seq": 1,
+    "t_us": 1000100,
+    "value_bits": "120d1f4e"
+   }
+  },
+  {
+   "offset": 144,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 1542,
+    "name": "GPS_SATELLITES",
+    "source": 6,
+    "type": "u32",
+    "valid": true,
+    "synced": true,
+    "seq_inferred": false,
+    "seq": 2,
+    "t_us": 1000200,
+    "value_bits": "0000000b"
+   }
+  },
+  {
+   "offset": 174,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 50331148,
+    "flags": 0,
+    "id": 1795,
+    "sender": 3,
+    "dlc": 2,
+    "data": "0100",
+    "heartbeat": {
+     "state": 1,
+     "err_flags": 0
+    }
+   }
+  },
+  {
+   "offset": 206,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 50331248,
+    "flags": 0,
+    "id": 1799,
+    "sender": 7,
+    "dlc": 2,
+    "data": "0100",
+    "heartbeat": {
+     "state": 1,
+     "err_flags": 0
+    }
+   }
+  },
+  {
+   "offset": 238,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 50331298,
+    "flags": 0,
+    "id": 1802,
+    "sender": 10,
+    "dlc": 2,
+    "data": "0202",
+    "heartbeat": {
+     "state": 2,
+     "err_flags": 2
+    }
+   }
+  },
+  {
+   "offset": 270,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 50331348,
+    "flags": 0,
+    "id": 1797,
+    "sender": 5,
+    "dlc": 2,
+    "data": "0203",
+    "heartbeat": {
+     "state": 2,
+     "err_flags": 3
+    }
+   }
+  },
+  {
+   "offset": 302,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 50330450,
+    "flags": 0,
+    "id": 256,
+    "sender": 3,
+    "dlc": 8,
+    "data": "e2041522c6fea913",
+    "samples": [
+     {
+      "signal": 256,
+      "name": "BRAKE_PEDAL",
+      "source": 3,
+      "type": "f32",
+      "valid": true,
+      "synced": true,
+      "seq_inferred": false,
+      "seq": 5033,
+      "t_us": 50330000,
+      "value_bits": "41480000"
+     },
+     {
+      "signal": 257,
+      "name": "GAS_PEDAL",
+      "source": 3,
+      "type": "f32",
+      "valid": true,
+      "synced": true,
+      "seq_inferred": false,
+      "seq": 5033,
+      "t_us": 50330000,
+      "value_bits": "42ae8000"
+     },
+     {
+      "signal": 258,
+      "name": "STEERING_ANGLE",
+      "source": 3,
+      "type": "f32",
+      "valid": true,
+      "synced": true,
+      "seq_inferred": false,
+      "seq": 5033,
+      "t_us": 50330000,
+      "value_bits": "c1fb3333"
+     }
+    ]
+   }
+  },
+  {
+   "offset": 334,
+   "type": "HEALTH",
+   "health": {
+    "node_id": 6,
+    "uptime_ms": 2000,
+    "reset_reason": 0,
+    "state": 1,
+    "flags": 68,
+    "fw_version": 0,
+    "protocol_version": 0,
+    "boot_count": 0,
+    "catalog_hash": 0,
+    "config_crc": 0,
+    "can_tec": 0,
+    "can_rec": 0,
+    "can_bus_off_count": 0,
+    "can_tx_dropped": 0,
+    "can_rx_dropped": 0,
+    "overflow_count": 0,
+    "queue_high_water": 0,
+    "write_error_count": 0,
+    "transport_error_count": 0,
+    "sensor_status": 0,
+    "calibration_state": 0,
+    "last_sample_age_ms": 0,
+    "last_sd_write_age_ms": 0,
+    "acquire_hz": 0,
+    "publish_hz": 0,
+    "log_hz": 0,
+    "time_step_count": 0,
+    "last_sync_error_us": 0,
+    "rejected_count": 0,
+    "can_bus_errors": 0
+   }
+  },
+  {
+   "offset": 441,
+   "type": "LOSS",
+   "dropped_records": 5,
+   "dropped_bytes": 150,
+   "t_us": 2500000
+  },
+  {
+   "offset": 467,
+   "type": "TEXT",
+   "text": "I (2500) central: fixture \"text\" record"
+  },
+  {
+   "offset": 516,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 1553,
+    "name": "COCKPIT_LINK",
+    "source": 6,
+    "type": "bool",
+    "valid": true,
+    "synced": true,
+    "seq_inferred": false,
+    "seq": 4294967295,
+    "t_us": 2000000,
+    "value_bits": "00000001"
+   }
+  },
+  {
+   "offset": 546,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 1541,
+    "name": "GPS_FIX",
+    "source": 6,
+    "type": "status",
+    "valid": true,
+    "synced": true,
+    "seq_inferred": false,
+    "seq": 3,
+    "t_us": 2000300,
+    "value_bits": "00000003"
+   }
+  },
+  {
+   "offset": 576,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 1284,
+    "name": "TEMP_CVT",
+    "source": 4,
+    "type": "f32",
+    "valid": false,
+    "synced": true,
+    "seq_inferred": false,
+    "seq": 7,
+    "t_us": 3000000,
+    "value_bits": "00000001",
+    "reason": "NOT_FITTED"
+   }
+  },
+  {
+   "offset": 606,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 1793,
+    "name": "FAULT",
+    "source": 6,
+    "type": "status",
+    "valid": true,
+    "synced": true,
+    "seq_inferred": false,
+    "seq": 0,
+    "t_us": 4000000,
+    "value_bits": "00050050",
+    "event": "NODE_LOST",
+    "event_arg": 5
+   }
+  },
+  {
+   "offset": 636,
+   "type": "SAMPLE",
+   "sample": {
+    "signal": 1026,
+    "name": "STRESS_3",
+    "source": 5,
+    "type": "f32",
+    "valid": true,
+    "synced": false,
+    "seq_inferred": false,
+    "seq": 123456,
+    "t_us": 20015998343868,
+    "value_bits": "43ce4000"
+   }
+  },
+  {
+   "offset": 666,
+   "type": "TICK",
+   "t_us": 2600000,
+   "tick": "start",
+   "can_up": 1,
+   "node_timeout_ms": 500
+  },
+  {
+   "offset": 688,
+   "type": "KEY",
+   "key_id": 3,
+   "key": "CVT/Ratio",
+   "value_type": "f32",
+   "unit": ""
+  },
+  {
+   "offset": 711,
+   "type": "KEY",
+   "key_id": 4,
+   "key": "Alarm/Hot",
+   "value_type": "bool",
+   "unit": ""
+  },
+  {
+   "offset": 734,
+   "type": "TICK",
+   "t_us": 2610000,
+   "tick": "logic",
+   "can_up": 0,
+   "node_timeout_ms": 0
+  },
+  {
+   "offset": 756,
+   "type": "VALUE",
+   "t_us": 2610000,
+   "key_id": 3,
+   "key": "CVT/Ratio",
+   "unit": "",
+   "value_type": "f32",
+   "ok": true,
+   "status": "OK",
+   "value": 2.75
+  },
+  {
+   "offset": 781,
+   "type": "VALUE",
+   "t_us": 2610000,
+   "key_id": 4,
+   "key": "Alarm/Hot",
+   "unit": "",
+   "value_type": "bool",
+   "ok": true,
+   "status": "OK",
+   "value": true
+  },
+  {
+   "offset": 806,
+   "type": "VALUE",
+   "t_us": 2620000,
+   "key_id": 3,
+   "key": "CVT/Ratio",
+   "unit": "",
+   "value_type": "f32",
+   "ok": false,
+   "status": "STALE",
+   "value": null
+  },
+  {
+   "offset": 831,
+   "type": "VALUE",
+   "t_us": 2620000,
+   "key_id": 9,
+   "key": "key9",
+   "unit": "",
+   "value_type": "f32",
+   "ok": true,
+   "status": "OK",
+   "value": 1.0
+  },
+  {
+   "offset": 856,
+   "type": "TICK",
+   "t_us": 2630000,
+   "tick": "kind7",
+   "can_up": 0,
+   "node_timeout_ms": 0
+  },
+  {
+   "offset": 893,
+   "type": "?"
+  },
+  {
+   "offset": 906,
+   "type": "MALFORMED",
+   "record_type": 2,
+   "error": "unpack_from requires a buffer of at least 20 bytes for unpacking 20 bytes at offset 0 (actual buffer size is 2)",
+   "payload": "0102"
+  },
+  {
+   "offset": 918,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700000,
+    "flags": 0,
+    "id": 1,
+    "sender": 6,
+    "dlc": 8,
+    "data": "0100000005020000",
+    "time_sync": {
+     "seq": 5,
+     "epoch": 2,
+     "ms": 1
+    }
+   }
+  },
+  {
+   "offset": 950,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700100,
+    "flags": 0,
+    "id": 2,
+    "sender": 6,
+    "dlc": 8,
+    "data": "0501020304050607",
+    "time_follow_up": {
+     "seq": 5,
+     "tx_us": 1976943448883713
+    }
+   }
+  },
+  {
+   "offset": 982,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700200,
+    "flags": 0,
+    "id": 16,
+    "sender": 6,
+    "dlc": 8,
+    "data": "0109080706050403",
+    "command": {
+     "code": 1,
+     "args": "09080706050403"
+    }
+   }
+  },
+  {
+   "offset": 1014,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700300,
+    "flags": 0,
+    "id": 17,
+    "sender": 6,
+    "dlc": 8,
+    "data": "01ff000000000000",
+    "update_ctrl": {
+     "op": 1,
+     "target": 255,
+     "args": "000000000000"
+    }
+   }
+  },
+  {
+   "offset": 1046,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700400,
+    "flags": 0,
+    "id": 18,
+    "sender": 6,
+    "dlc": 8,
+    "data": "0300000000000000",
+    "update_data": {
+     "k_lo": 3
+    }
+   }
+  },
+  {
+   "offset": 1078,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700500,
+    "flags": 0,
+    "id": 50,
+    "sender": 2,
+    "dlc": 8,
+    "data": "0200010400000100",
+    "update_status": {
+     "op": 2,
+     "result": 0,
+     "state": 1,
+     "next_k": 4,
+     "version": 1
+    }
+   }
+  },
+  {
+   "offset": 1110,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700600,
+    "flags": 0,
+    "id": 50,
+    "sender": 2,
+    "dlc": 8,
+    "data": "06000201deadbeef",
+    "update_status": {
+     "op": 6,
+     "result": 0,
+     "state": 2,
+     "pending": true,
+     "hash": 3735928559
+    }
+   }
+  },
+  {
+   "offset": 1142,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700700,
+    "flags": 1,
+    "id": 305419896,
+    "sender": 0,
+    "dlc": 3,
+    "data": "010203"
+   }
+  },
+  {
+   "offset": 1174,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700800,
+    "flags": 0,
+    "id": 2031,
+    "sender": 0,
+    "dlc": 2,
+    "data": "0102"
+   }
+  },
+  {
+   "offset": 1206,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2700900,
+    "flags": 0,
+    "id": 1827,
+    "sender": 2,
+    "dlc": 8,
+    "data": "0102000005000000",
+    "health_page": 3
+   }
+  },
+  {
+   "offset": 1238,
+   "type": "CAN_FRAME",
+   "frame": {
+    "t_us": 2701000,
+    "flags": 0,
+    "id": 1827,
+    "sender": 2,
+    "dlc": 8,
+    "data": "0102090905000000"
+   }
+  },
+  {
+   "offset": 1270,
+   "type": "END",
+   "t_us": 9000000,
+   "records_written": 0
+  }
+ ],
+ "truncated_tail": 5,
+ "corrupt_regions": 1,
+ "skipped_bytes": 15
+}
