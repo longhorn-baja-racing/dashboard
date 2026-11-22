@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { formatClock } from "../lib/format";
 import { clampView, time, useStore } from "../lib/store";
+import { theme } from "../lib/theme";
 
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
 
@@ -34,7 +35,7 @@ export function Timeline({ live }: Props) {
       const ctx = c.getContext("2d")!;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#1a1e26";
+      ctx.fillStyle = theme.bgDeep;
       ctx.fillRect(0, 0, w, h);
       if (label.current) {
         const t = s.hover ?? s.cursor;
@@ -47,7 +48,7 @@ export function Timeline({ live }: Props) {
       const span = Math.max(1, f1 - f0);
       const x = (t: number) => ((t - f0) / span) * w;
       // Minute ticks.
-      ctx.fillStyle = "#566074";
+      ctx.fillStyle = theme.faint;
       ctx.font = "10px system-ui, sans-serif";
       const totalS = span / 1e6;
       const step = [1, 5, 10, 30, 60, 120, 300, 600, 1800, 3600].find((st) => totalS / st < w / 70) ?? 3600;
@@ -59,9 +60,9 @@ export function Timeline({ live }: Props) {
       if (s.view) {
         const a = x(s.view[0]);
         const b = Math.max(a + 2, x(s.view[1]));
-        ctx.fillStyle = "rgba(79,179,255,0.16)";
+        ctx.fillStyle = "rgba(92,184,255,0.18)";
         ctx.fillRect(a, 0, b - a, h);
-        ctx.fillStyle = "rgba(79,179,255,0.7)";
+        ctx.fillStyle = "rgba(92,184,255,0.8)";
         ctx.fillRect(a, 0, 1, h);
         ctx.fillRect(b - 1, 0, 1, h);
       }
@@ -70,7 +71,7 @@ export function Timeline({ live }: Props) {
         ctx.fillRect(x(s.hover), 0, 1, h);
       }
       if (s.cursor !== null) {
-        ctx.fillStyle = "#e8772e";
+        ctx.fillStyle = theme.accent;
         ctx.fillRect(x(s.cursor) - 1, 0, 2, h);
       }
     };

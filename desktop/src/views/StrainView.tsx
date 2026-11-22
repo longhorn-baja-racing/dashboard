@@ -8,6 +8,7 @@ import { formatValue } from "../lib/format";
 import { useReadouts } from "../lib/readouts";
 import { time, useStore } from "../lib/store";
 import type { ViewProps } from "./slots";
+import { theme } from "../lib/theme";
 
 export function isStrain(c: ChannelInfo): boolean {
   return c.clock === "central" && (c.unit === "microstrain" || /(STRESS|STRAIN)_?\d/i.test(c.name));
@@ -15,10 +16,10 @@ export function isStrain(c: ChannelInfo): boolean {
 
 /** Blue for compression (negative), red for tension (positive). */
 function strainColor(v: number | null, range: number): string {
-  if (v === null) return "rgba(255,181,71,0.18)";
+  if (v === null) return "rgba(255,200,87,0.18)";
   const f = Math.max(-1, Math.min(1, v / range));
   const a = 0.12 + Math.abs(f) * 0.78;
-  return f >= 0 ? `rgba(255,92,108,${a})` : `rgba(79,179,255,${a})`;
+  return f >= 0 ? `rgba(255,107,125,${a})` : `rgba(92,184,255,${a})`;
 }
 
 function Spark({ w, range }: { w: Window | undefined; range: number }) {
@@ -41,7 +42,7 @@ function Spark({ w, range }: { w: Window | undefined; range: number }) {
   return (
     <svg className="spark" viewBox="0 0 100 24" preserveAspectRatio="none">
       <line x1="0" x2="100" y1="12" y2="12" stroke="rgba(255,255,255,0.12)" strokeWidth="0.5" />
-      <path d={d} fill="none" stroke="#d9dee8" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" stroke={theme.text} strokeWidth="1" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -198,18 +199,18 @@ function CarPlacement({
       <div className="placement-car" ref={box}>
         <svg viewBox="0 0 400 640" preserveAspectRatio="xMidYMid meet" className="car-outline">
           {/* Top view, nose up: frame, cage, wheels. */}
-          <rect x="90" y="70" width="220" height="500" rx="70" fill="#151922" stroke="#3a4354" strokeWidth="2" />
-          <path d="M140 120 L260 120 L285 330 L285 520 L115 520 L115 330 Z" fill="none" stroke="#56607a" strokeWidth="2" />
-          <path d="M140 300 L260 300 M130 420 L270 420" stroke="#56607a" strokeWidth="2" />
+          <rect x="90" y="70" width="220" height="500" rx="70" fill={theme.panel} stroke={theme.borderStrong} strokeWidth="2" />
+          <path d="M140 120 L260 120 L285 330 L285 520 L115 520 L115 330 Z" fill="none" stroke={theme.faint} strokeWidth="2" />
+          <path d="M140 300 L260 300 M130 420 L270 420" stroke={theme.faint} strokeWidth="2" />
           {[
             [40, 120],
             [310, 120],
             [40, 450],
             [310, 450],
           ].map(([x, y], i) => (
-            <rect key={i} x={x} y={y} width="50" height="105" rx="12" fill="#1d212b" stroke="#3a4354" strokeWidth="2" />
+            <rect key={i} x={x} y={y} width="50" height="105" rx="12" fill={theme.panel2} stroke={theme.borderStrong} strokeWidth="2" />
           ))}
-          <text x="200" y="50" textAnchor="middle" fill="#56607a" fontSize="14">FRONT</text>
+          <text x="200" y="50" textAnchor="middle" fill={theme.faint} fontSize="14">FRONT</text>
         </svg>
         {sensors
           .filter((s) => positions[s.id] || drag?.id === s.id)

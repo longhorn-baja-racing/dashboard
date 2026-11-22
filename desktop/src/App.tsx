@@ -6,7 +6,7 @@ import { LineGraph, type Axis, type Series } from "./components/LineGraph";
 import { SessionPanel } from "./components/SessionPanel";
 import { Sidebar } from "./components/Sidebar";
 import { Timeline } from "./components/Timeline";
-import { nextColor } from "./lib/colors";
+import { nextColor, SERIES_COLORS } from "./lib/colors";
 import { formatBytes, formatClock, formatCount } from "./lib/format";
 import { clampView, time, type Range } from "./lib/store";
 import { CAR_SLOTS, CarView } from "./views/CarView";
@@ -130,10 +130,10 @@ export default function App() {
             ? {
                 ...t,
                 series: [
-                  { id: "powertrain/ENGINE_RPM", axis: "left", color: "#4fb3ff" },
-                  { id: "powertrain/CVT_RPM", axis: "left", color: "#ff9e3d" },
-                  { id: "driver_input/GAS_PEDAL", axis: "right", color: "#5fd39a" },
-                  { id: "driver_input/BRAKE_PEDAL", axis: "right", color: "#ff6b8a" },
+                  { id: "powertrain/ENGINE_RPM", axis: "left", color: SERIES_COLORS[0] },
+                  { id: "powertrain/CVT_RPM", axis: "left", color: SERIES_COLORS[1] },
+                  { id: "driver_input/GAS_PEDAL", axis: "right", color: SERIES_COLORS[2] },
+                  { id: "driver_input/BRAKE_PEDAL", axis: "right", color: SERIES_COLORS[3] },
                 ],
               }
             : t,
@@ -341,9 +341,11 @@ export default function App() {
     <div className="app">
       <header className="toolbar">
         <div className="brand">
-          <svg viewBox="0 0 1024 1024" width="20" height="20">
-            <path d="M200 700 L330 560 L440 620 L560 380 L670 470 L824 260" stroke="#e8772e" strokeWidth="80" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <span className="brand-mark">
+            <svg viewBox="0 0 1024 1024" width="16" height="16">
+              <path d="M180 720 L330 560 L440 620 L560 380 L670 470 L844 250" stroke="#fff" strokeWidth="110" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
           <span>LBR Telemetry</span>
         </div>
         <button className="btn" onClick={openLog} disabled={!backend.native} title="Open an .lbrlog session log (Ctrl+O)">
@@ -534,15 +536,18 @@ function Welcome({ onOpen, onConnect, onDemo, native }: { onOpen: () => void; on
       <p className="muted">Read an SD card log, stream from the car, or try a demo.</p>
       <div className="welcome-cards">
         <button className="welcome-card" onClick={onOpen} disabled={!native}>
+          <span className="wc-icon"><svg viewBox="0 0 16 16" width="18" height="18"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg></span>
           <strong>Open log file</strong>
           <span>.lbrlog from the SD card, a live recording, or a WiFi download. You can also drop a file on the window.</span>
           <kbd>Ctrl+O</kbd>
         </button>
         <button className="welcome-card" onClick={onConnect}>
+          <span className="wc-icon"><svg viewBox="0 0 16 16" width="18" height="18"><path d="M3 10a7 7 0 0 1 10 0M5 12a4 4 0 0 1 6 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><circle cx="8" cy="13.6" r="1" fill="currentColor" /><path d="M1 7.6a10 10 0 0 1 14 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg></span>
           <strong>Connect live</strong>
           <span>USB serial, the car's WiFi, TCP over Ethernet, or UDP.</span>
         </button>
         <button className="welcome-card" onClick={onDemo}>
+          <span className="wc-icon"><svg viewBox="0 0 16 16" width="18" height="18"><path d="M2 12l3.5-4 2.5 2 3-5L14 9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
           <strong>Demo session</strong>
           <span>10 minutes of fictional data, encoded exactly like the firmware's logs.</span>
         </button>

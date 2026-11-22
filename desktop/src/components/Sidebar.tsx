@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import type { ChannelInfo, Readout } from "../backend";
+import { groupColor } from "../lib/colors";
 import { statusLabel } from "../lib/firmware";
 import { displayUnit, formatCount, formatValue } from "../lib/format";
 import { useReadouts } from "../lib/readouts";
@@ -125,6 +126,7 @@ export const Sidebar = memo(function Sidebar({ channels, revision, plotted, onAd
                 aria-expanded={isOpen}
               >
                 <span className={`chevron ${isOpen ? "open" : ""}`}>&#9656;</span>
+                {depth === 0 && <span className="node-dot" style={{ background: groupColor(node.label) }} />}
                 <span className="tree-label">{node.label}</span>
                 <span className="tree-count">{countLeaves(node)}</span>
               </div>

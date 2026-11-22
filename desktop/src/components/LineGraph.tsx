@@ -6,6 +6,7 @@ import { formatAxisTime, formatValue } from "../lib/format";
 import { useReadouts } from "../lib/readouts";
 import { clampView, time, type Range } from "../lib/store";
 import { readoutText } from "./Sidebar";
+import { theme } from "../lib/theme";
 
 export type Axis = "left" | "right";
 
@@ -26,7 +27,7 @@ interface Props {
 }
 
 const MIME = "application/x-lbr-channel";
-const CURSOR_COLOR = "#e8772e";
+const CURSOR_COLOR = theme.accent;
 
 type YData = (number | null | undefined)[];
 
@@ -83,9 +84,9 @@ export function LineGraph({ series, channels, revision, showStats, onDrop, onRem
     const origin = () => time.get().full?.[0] ?? 0;
     const stepped = uPlot.paths.stepped!({ align: 1 });
     const axisStyle = {
-      stroke: "#8b93a5",
-      grid: { stroke: "rgba(255,255,255,0.055)", width: 1 },
-      ticks: { stroke: "rgba(255,255,255,0.08)", width: 1, size: 4 },
+      stroke: theme.muted,
+      grid: { stroke: theme.grid, width: 1 },
+      ticks: { stroke: theme.gridStrong, width: 1, size: 4 },
       font: "11px var(--mono)",
       labelFont: "11px var(--sans)",
     };

@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { displayUnit, formatValue } from "../lib/format";
 import { useReadouts } from "../lib/readouts";
 import { autoAssign, dropHandlers, SlotPanel, slotValue, type SlotDef, type ViewProps } from "./slots";
+import { theme } from "../lib/theme";
 
 export const GAUGE_SLOTS: SlotDef[] = [
   { key: "rpm", label: "Engine RPM", group: "Powertrain", match: [/\/ENGINE_RPM$/] },
@@ -35,23 +36,23 @@ function Dial({ label, value, unit, min, max, redline, decimals = 0 }: { label: 
     const d = a0 + (i / 10) * (a1 - a0);
     const [x0, y0] = pt(d, 78);
     const [x1, y1] = pt(d, i % 5 === 0 ? 66 : 72);
-    ticks.push(<line key={i} x1={x0} y1={y0} x2={x1} y2={y1} stroke="#56607a" strokeWidth={i % 5 === 0 ? 2 : 1} />);
+    ticks.push(<line key={i} x1={x0} y1={y0} x2={x1} y2={y1} stroke={theme.faint} strokeWidth={i % 5 === 0 ? 2 : 1} />);
   }
   const needle = value !== null ? ang(value) : a0;
   const [nx, ny] = pt(needle, 62);
   return (
     <div className="dial">
       <svg viewBox="-90 -90 180 150">
-        <path d={arc(a0, a1, 80)} fill="none" stroke="#252a35" strokeWidth="8" strokeLinecap="round" />
-        {redline !== undefined && <path d={arc(ang(redline), a1, 80)} fill="none" stroke="rgba(255,92,108,0.6)" strokeWidth="8" />}
-        {value !== null && <path d={arc(a0, needle, 80)} fill="none" stroke="#e8772e" strokeWidth="8" strokeLinecap="round" />}
+        <path d={arc(a0, a1, 80)} fill="none" stroke={theme.panel3} strokeWidth="8" strokeLinecap="round" />
+        {redline !== undefined && <path d={arc(ang(redline), a1, 80)} fill="none" stroke="rgba(255,107,125,0.6)" strokeWidth="8" />}
+        {value !== null && <path d={arc(a0, needle, 80)} fill="none" stroke={theme.accent} strokeWidth="8" strokeLinecap="round" />}
         {ticks}
-        <line x1="0" y1="0" x2={nx} y2={ny} stroke={value === null ? "#3a4354" : "#e4e7ee"} strokeWidth="3" strokeLinecap="round" />
-        <circle r="6" fill="#e4e7ee" />
-        <text y="38" textAnchor="middle" fontSize="22" fill="#e4e7ee" fontFamily="var(--mono)">
+        <line x1="0" y1="0" x2={nx} y2={ny} stroke={value === null ? theme.borderStrong : theme.text} strokeWidth="3" strokeLinecap="round" />
+        <circle r="6" fill={theme.text} />
+        <text y="38" textAnchor="middle" fontSize="22" fill={theme.text} fontFamily="var(--mono)">
           {value === null ? "--" : value.toFixed(decimals)}
         </text>
-        <text y="54" textAnchor="middle" fontSize="11" fill="#7d8699">{unit}</text>
+        <text y="54" textAnchor="middle" fontSize="11" fill={theme.muted}>{unit}</text>
       </svg>
       <div className="dial-label">{label}</div>
     </div>
@@ -120,7 +121,7 @@ export function GaugesView(props: ViewProps) {
                 const t = v(`brake_${c}`);
                 const hot = t !== null && t > 300;
                 return (
-                  <div key={c} className={`temp-cell ${hot ? "hot" : ""}`} style={{ background: t === null ? undefined : `rgba(232,119,46,${Math.min(0.85, Math.max(0.08, t / 400))})` }}>
+                  <div key={c} className={`temp-cell ${hot ? "hot" : ""}`} style={{ background: t === null ? undefined : `rgba(255,138,61,${Math.min(0.85, Math.max(0.08, t / 400))})` }}>
                     <span>{c}</span>
                     <b>{formatValue(t, "degC")}</b>
                   </div>

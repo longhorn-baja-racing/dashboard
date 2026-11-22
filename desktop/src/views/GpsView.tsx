@@ -7,6 +7,7 @@ import { displayUnit, formatValue } from "../lib/format";
 import { useReadouts } from "../lib/readouts";
 import { time, useStore } from "../lib/store";
 import { autoAssign, dropHandlers, SlotPanel, slotValue, type SlotDef, type ViewProps } from "./slots";
+import { theme } from "../lib/theme";
 
 export const GPS_SLOTS: SlotDef[] = [
   { key: "lat", label: "Latitude", group: "Position", match: [/\/GPS_LATITUDE$/] },
@@ -135,13 +136,13 @@ export function GpsView(props: ViewProps) {
     c.height = h * dpr;
     const ctx = c.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#0f1115";
+    ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, w, h);
     const X = (x: number) => w / 2 + (x - cam.cx) * cam.ppm;
     const Y = (y: number) => h / 2 - (y - cam.cy) * cam.ppm;
     // Grid with a spacing that suits the zoom.
     const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((s) => s * cam.ppm > 60) ?? 1000;
-    ctx.strokeStyle = "#1a1f28";
+    ctx.strokeStyle = theme.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let gx = Math.floor((cam.cx - w / 2 / cam.ppm) / step) * step; X(gx) < w; gx += step) {
@@ -154,7 +155,7 @@ export function GpsView(props: ViewProps) {
     }
     ctx.stroke();
     // Scale bar.
-    ctx.fillStyle = "#7d8699";
+    ctx.fillStyle = theme.muted;
     ctx.fillRect(16, h - 22, step * cam.ppm, 2);
     ctx.font = "11px system-ui";
     ctx.fillText(`${step} m`, 16, h - 28);
@@ -166,7 +167,7 @@ export function GpsView(props: ViewProps) {
     for (let i = 1; i < track.x.length; i++) {
       if ([track.x[i], track.x[i - 1], track.y[i], track.y[i - 1]].some(Number.isNaN)) continue;
       const on = inView(track.t[i]);
-      ctx.strokeStyle = track.speed ? speedColor(track.speed[i] / vmax) : "#4fb3ff";
+      ctx.strokeStyle = track.speed ? speedColor(track.speed[i] / vmax) : theme.blue;
       ctx.globalAlpha = on ? 1 : 0.25;
       ctx.lineWidth = on ? 3 : 2;
       ctx.beginPath();
@@ -182,8 +183,8 @@ export function GpsView(props: ViewProps) {
       ctx.save();
       ctx.translate(px, py);
       if (course !== null) ctx.rotate((course * Math.PI) / 180);
-      ctx.fillStyle = "#e8772e";
-      ctx.strokeStyle = "#0f1115";
+      ctx.fillStyle = theme.accent;
+      ctx.strokeStyle = theme.bg;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, -13);
