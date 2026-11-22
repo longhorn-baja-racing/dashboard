@@ -6,3 +6,5 @@ src-tauri/gen/
 # Written by src-tauri/build.rs from icons/*.hex.
 src-tauri/icons/*.png
 src-tauri/icons/*.ico
+# The repository root ignores lib/ (a Python build folder); the UI keeps code there.
+!src/lib/
