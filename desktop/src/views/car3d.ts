@@ -130,11 +130,11 @@ export class CarScene {
     const s = this.scene;
     s.background = gradientTexture([[0, theme.sky[0]], [1, theme.sky[1]]], 4, 256);
     s.fog = new THREE.Fog(theme.sky[1], 12, 34);
-    s.add(new THREE.HemisphereLight("#e6edff", theme.ground, 1.25));
+    s.add(new THREE.HemisphereLight("#f2f2f4", theme.ground, 1.2));
     const key = new THREE.DirectionalLight("#fff1e0", 2.3);
     key.position.set(3, 6, -2.5);
     s.add(key);
-    const fill = new THREE.DirectionalLight("#9fc2ff", 0.7);
+    const fill = new THREE.DirectionalLight("#e8e8ee", 0.6);
     fill.position.set(-4, 3, 4);
     s.add(fill);
 
@@ -183,7 +183,7 @@ export class CarScene {
     disc.rotation.x = -Math.PI / 2;
     this.ground.add(disc);
     const fine = new THREE.GridHelper(60, 60, theme.borderStrong, theme.border);
-    const coarse = new THREE.GridHelper(60, 12, "#566079", "#566079");
+    const coarse = new THREE.GridHelper(60, 12, "#4a4a52", "#4a4a52");
     for (const g of [fine, coarse]) {
       const m = g.material as THREE.LineBasicMaterial;
       m.transparent = true;

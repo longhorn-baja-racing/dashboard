@@ -60,9 +60,9 @@ export function Timeline({ live }: Props) {
       if (s.view) {
         const a = x(s.view[0]);
         const b = Math.max(a + 2, x(s.view[1]));
-        ctx.fillStyle = "rgba(92,184,255,0.18)";
+        ctx.fillStyle = "rgba(255,255,255,0.07)";
         ctx.fillRect(a, 0, b - a, h);
-        ctx.fillStyle = "rgba(92,184,255,0.8)";
+        ctx.fillStyle = "rgba(255,255,255,0.35)";
         ctx.fillRect(a, 0, 1, h);
         ctx.fillRect(b - 1, 0, 1, h);
       }
@@ -71,7 +71,7 @@ export function Timeline({ live }: Props) {
         ctx.fillRect(x(s.hover), 0, 1, h);
       }
       if (s.cursor !== null) {
-        ctx.fillStyle = theme.accent;
+        ctx.fillStyle = theme.text;
         ctx.fillRect(x(s.cursor) - 1, 0, 2, h);
       }
     };
@@ -132,7 +132,7 @@ export function Timeline({ live }: Props) {
   return (
     <div className="timeline">
       <button
-        className="tl-btn"
+        className="tl-btn play"
         title={playing ? "Pause (Space)" : "Play (Space)"}
         disabled={!full}
         onClick={() => {

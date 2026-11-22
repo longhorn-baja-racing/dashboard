@@ -1,33 +1,35 @@
 // The palette, for code that draws on canvases (uPlot, the timeline, the GPS
-// trace, three.js). Keep in step with the CSS variables in styles.css.
+// trace, three.js). Neutral graphite with one orange accent; keep in step
+// with the CSS variables in styles.css.
 
 export const theme = {
-  bg: "#1b1f29",
-  bgDeep: "#161a22",
-  panel: "#222733",
-  panel2: "#2a303d",
-  panel3: "#343b4a",
-  border: "#323a49",
-  borderStrong: "#414a5c",
-  text: "#eef1f7",
-  text2: "#c6ccd9",
-  muted: "#929bb0",
-  faint: "#5d677c",
-  grid: "rgba(255,255,255,0.07)",
-  gridStrong: "rgba(255,255,255,0.12)",
-  accent: "#ff8a3d",
-  blue: "#5cb8ff",
-  green: "#52d69b",
-  red: "#ff6b7d",
-  yellow: "#ffc857",
-  violet: "#b796ff",
-  /** 3D scene. */
-  sky: ["#3a4458", "#232937"] as const,
-  ground: "#2a3040",
-  body: "#ff7a2f",
-  frame: "#e9edf5",
-  tire: "#1d2027",
-  rim: "#9aa3b5",
+  chrome: "#161618",
+  bg: "#1c1c1f",
+  bgDeep: "#141416",
+  panel: "#242428",
+  panel2: "#2b2b30",
+  panel3: "#34343a",
+  border: "#2c2c31",
+  borderStrong: "#3a3a41",
+  text: "#ececee",
+  text2: "#b9b9c0",
+  muted: "#8a8a93",
+  faint: "#5e5e66",
+  grid: "rgba(255,255,255,0.06)",
+  gridStrong: "rgba(255,255,255,0.11)",
+  accent: "#f08a3c",
+  /** Data and status hues, used sparingly. */
+  blue: "#6ea8e0",
+  green: "#6cc58a",
+  red: "#e5675f",
+  yellow: "#d9a441",
+  /** 3D scene: a neutral studio, not a blue sky. */
+  sky: ["#38383d", "#1f1f22"] as const,
+  ground: "#26262a",
+  body: "#e2732b",
+  frame: "#d9d9de",
+  tire: "#1a1a1d",
+  rim: "#a2a2aa",
 };
 
 export type Theme = typeof theme;

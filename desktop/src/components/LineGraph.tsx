@@ -27,7 +27,8 @@ interface Props {
 }
 
 const MIME = "application/x-lbr-channel";
-const CURSOR_COLOR = theme.accent;
+// Neutral, so it never reads as a data series (one series color is orange).
+const CURSOR_COLOR = "rgba(255,255,255,0.85)";
 
 type YData = (number | null | undefined)[];
 
