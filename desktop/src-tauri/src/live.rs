@@ -96,10 +96,8 @@ struct Recorder {
 
 impl Recorder {
     fn create(path: &PathBuf, cat: &Catalog, label: &str) -> Result<Self, String> {
-        let file = File::options()
-            .write(true)
-            .create_new(true)
-            .open(path)
+        // The save dialog already asked before replacing an existing file.
+        let file = File::create(path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Self {
             out: BufWriter::new(file),
@@ -298,12 +296,14 @@ fn run(
                 pending.extend(dec.push_bytes(&cat, &bytes));
             }
         }
-        // Apply in batches so the UI sees a steady stream without lock churn.
-        if !pending.is_empty() && last_flush.elapsed() >= Duration::from_millis(30) {
+        // Apply in batches so the UI sees a steady stream without lock churn;
+        // counters update even when nothing decodes (wrong baud, boot text).
+        if last_flush.elapsed() >= Duration::from_millis(30) {
             flush(&mut pending, &dec, &session, &status, &last_packet, &mut recorder);
             last_flush = Instant::now();
         }
     }
+    dec.close_window();
     flush(&mut pending, &dec, &session, &status, &last_packet, &mut recorder);
     if let Some(r) = recorder.take() {
         let st = r.status.clone();
@@ -325,8 +325,10 @@ fn flush(
     recorder: &mut Option<Recorder>,
 ) {
     if pending.is_empty() {
-        let mut st = status.lock().unwrap();
-        st.link = dec.stats.clone();
+        if let Some(s) = session.write().unwrap().as_mut() {
+            s.link = Some(dec.stats.clone());
+        }
+        status.lock().unwrap().link = dec.stats.clone();
         return;
     }
     let lost_total = dec.stats.lost_packets;

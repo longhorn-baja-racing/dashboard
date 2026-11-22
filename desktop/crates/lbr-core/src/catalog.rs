@@ -188,6 +188,9 @@ impl Catalog {
             serde_json::from_str(text).map_err(|e| Error::Catalog(format!("catalog.json: {e}")))?;
         let mut frames = HashMap::new();
         for f in &raw.frames {
+            if f.rate_hz == 0 || f.rate_hz > 1_000_000 {
+                return Err(Error::Catalog(format!("frame {:#x}: rate {} Hz is not usable", f.id, f.rate_hz)));
+            }
             let mut fields = Vec::new();
             for fd in &f.fields {
                 let enc = Encoding::parse(&fd.enc).ok_or_else(|| {

@@ -163,6 +163,17 @@ pub struct LinkStats {
     pub last_error: Option<String>,
 }
 
+/// Reorder window for datagram links (docs/protocol.md, "Transport packets").
+pub const REORDER_WINDOW: u32 = 32;
+
+#[derive(Debug, Clone, Default)]
+struct LinkSeq {
+    newest: u32,
+    newest_t: u64,
+    /// Sequence numbers inside the window not seen yet.
+    missing: Vec<u32>,
+}
+
 /// Incremental decoder for a COBS byte stream (USB serial, TCP) or for
 /// whole datagrams (UDP). Keeps partial frames across reads and tracks the
 /// per-link packet sequence.
@@ -170,7 +181,8 @@ pub struct StreamDecoder {
     pub dec: BusDecoder,
     buf: Vec<u8>,
     overflow: bool,
-    last_seq: Option<(u8, u8, u32)>,
+    /// Sequence state per (link, source): each sender counts on its own.
+    links: std::collections::HashMap<(u8, u8), LinkSeq>,
     pub stats: LinkStats,
 }
 
@@ -182,7 +194,7 @@ impl Default for StreamDecoder {
 
 impl StreamDecoder {
     pub fn new() -> Self {
-        Self { dec: BusDecoder::new(), buf: Vec::new(), overflow: false, last_seq: None, stats: LinkStats::default() }
+        Self { dec: BusDecoder::new(), buf: Vec::new(), overflow: false, links: Default::default(), stats: LinkStats::default() }
     }
 
     /// Feed bytes from a COBS stream; returns the packets completed by them.
@@ -197,7 +209,8 @@ impl StreamDecoder {
                     let frame = std::mem::take(&mut self.buf);
                     match cobs_decode(&frame) {
                         Ok(pkt) => {
-                            if let Some(p) = self.packet(cat, &pkt) {
+                            // A byte stream cannot reorder: gaps are losses at once.
+                            if let Some(p) = self.packet(cat, &pkt, 0) {
                                 out.push(p);
                             }
                         }
@@ -218,7 +231,7 @@ impl StreamDecoder {
     /// Feed one datagram holding one packet (no COBS), as on the UDP links.
     pub fn push_datagram(&mut self, cat: &Catalog, datagram: &[u8]) -> Option<Packet> {
         self.stats.bytes += datagram.len() as u64;
-        self.packet(cat, datagram)
+        self.packet(cat, datagram, REORDER_WINDOW)
     }
 
     fn reject(&mut self, why: String) {
@@ -226,7 +239,19 @@ impl StreamDecoder {
         self.stats.last_error = Some(why);
     }
 
-    fn packet(&mut self, cat: &Catalog, pkt: &[u8]) -> Option<Packet> {
+    /// Count every packet still missing as lost (call when the link ends).
+    pub fn close_window(&mut self) {
+        for l in self.links.values_mut() {
+            self.stats.lost_packets += l.missing.len() as u64;
+            l.missing.clear();
+        }
+    }
+
+    /// Track the sender's sequence: with a reorder `window` (datagram
+    /// links), a missing packet counts as lost only once it leaves the
+    /// window, a late one fills its hole and is delivered, and a repeat is
+    /// dropped. Without one (byte streams) a gap is a loss right away.
+    fn packet(&mut self, cat: &Catalog, pkt: &[u8], window: u32) -> Option<Packet> {
         let (header, recs) = match parse_packet(pkt) {
             Ok(x) => x,
             Err(e) => {
@@ -235,21 +260,52 @@ impl StreamDecoder {
             }
         };
         self.stats.packets += 1;
-        if let Some((link, source, last)) = self.last_seq {
-            if link == header.link && source == header.source {
-                let delta = header.seq.wrapping_sub(last) as i32;
-                match delta {
-                    1 => {}
-                    0 => {
-                        self.stats.duplicate_packets += 1;
-                        return None;
+        let key = (header.link, header.source);
+        let seq = header.seq;
+        match self.links.get_mut(&key) {
+            None => {
+                self.links.insert(key, LinkSeq { newest: seq, newest_t: header.t_us, missing: Vec::new() });
+            }
+            Some(l) => {
+                let d = seq.wrapping_sub(l.newest) as i32;
+                // A sender that rebooted starts its count and its clock again;
+                // a late packet is only a little older than the newest.
+                let rebooted = d < 0 && l.newest_t.saturating_sub(header.t_us) > 2_000_000;
+                if d > 0 {
+                    let gap = (d - 1) as u32;
+                    if window == 0 {
+                        self.stats.lost_packets += gap as u64;
+                    } else {
+                        // Holes beyond the window are lost already.
+                        let kept = gap.min(window);
+                        self.stats.lost_packets += (gap - kept) as u64;
+                        for k in (gap - kept + 1)..=gap {
+                            l.missing.push(l.newest.wrapping_add(k));
+                        }
                     }
-                    d if d > 1 => self.stats.lost_packets += (d - 1) as u64,
-                    _ => self.stats.restarts += 1,
+                    l.newest = seq;
+                    l.newest_t = header.t_us;
+                    // Holes that fell out of the window are lost.
+                    let newest = l.newest;
+                    let before = l.missing.len();
+                    l.missing.retain(|&m| newest.wrapping_sub(m) <= window);
+                    self.stats.lost_packets += (before - l.missing.len()) as u64;
+                } else if d == 0 {
+                    self.stats.duplicate_packets += 1;
+                    return None;
+                } else if rebooted || (-d) as u32 > window.max(1) * 4 {
+                    self.stats.restarts += 1;
+                    self.stats.lost_packets += l.missing.len() as u64;
+                    *l = LinkSeq { newest: seq, newest_t: header.t_us, missing: Vec::new() };
+                } else if let Some(i) = l.missing.iter().position(|&m| m == seq) {
+                    // Late, but it fills a hole: keep its data.
+                    l.missing.swap_remove(i);
+                } else {
+                    self.stats.duplicate_packets += 1;
+                    return None;
                 }
             }
         }
-        self.last_seq = Some((header.link, header.source, header.seq));
         let records = decode_packet_records(cat, &mut self.dec, &recs);
         Some(Packet { header, records })
     }

@@ -38,15 +38,21 @@ fn get(host: &str, path: &str, mut sink: impl FnMut(&[u8]) -> Result<(), String>
         return Err(format!("the Central answered {}", line.trim()));
     }
     let mut chunked = false;
+    let mut length: Option<u64> = None;
     loop {
         line.clear();
-        r.read_line(&mut line).map_err(|e| e.to_string())?;
-        let l = line.trim();
+        if r.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
+            return Err("the connection closed before the response headers ended".into());
+        }
+        let l = line.trim().to_ascii_lowercase();
         if l.is_empty() {
             break;
         }
-        if l.to_ascii_lowercase().starts_with("transfer-encoding:") && l.to_ascii_lowercase().contains("chunked") {
+        if l.starts_with("transfer-encoding:") && l.contains("chunked") {
             chunked = true;
+        }
+        if let Some(v) = l.strip_prefix("content-length:") {
+            length = v.trim().parse().ok();
         }
     }
     let mut buf = vec![0u8; 16 * 1024];
@@ -72,12 +78,17 @@ fn get(host: &str, path: &str, mut sink: impl FnMut(&[u8]) -> Result<(), String>
             r.read_line(&mut line).map_err(|e| e.to_string())?;
         }
     } else {
+        let mut got = 0u64;
         loop {
             let n = r.read(&mut buf).map_err(|e| e.to_string())?;
             if n == 0 {
                 break;
             }
+            got += n as u64;
             sink(&buf[..n])?;
+        }
+        if length.is_some_and(|want| got != want) {
+            return Err(format!("the transfer ended early ({got} of {} bytes)", length.unwrap()));
         }
     }
     Ok(())
@@ -100,26 +111,58 @@ pub fn list_logs(host: &str) -> Result<Vec<RemoteLog>, String> {
         .collect())
 }
 
-/// Download a session file to `dest` (never overwriting an existing file).
+/// Download a session file to `dest`; a failed download leaves no partial file.
 pub fn download_log(host: &str, name: &str, dest: &Path, mut progress: impl FnMut(u64)) -> Result<u64, String> {
     if name.contains('/') || name.contains("..") {
         return Err("invalid log name".into());
     }
-    let mut f = std::fs::File::options()
-        .write(true)
-        .create_new(true)
-        .open(dest)
-        .map_err(|e| format!("{}: {e}", dest.display()))?;
+    // Write next to the destination and replace it only when the download is
+    // complete, so a failure never touches an existing file (the save dialog
+    // already asked before replacing it).
+    let mut part = dest.as_os_str().to_owned();
+    part.push(".part");
+    let part = std::path::PathBuf::from(part);
+    let mut f = std::fs::File::create(&part).map_err(|e| format!("{}: {e}", part.display()))?;
     let mut total = 0u64;
     let result = get(host, &format!("/logs/{name}"), |b| {
         f.write_all(b).map_err(|e| e.to_string())?;
         total += b.len() as u64;
         progress(total);
         Ok(())
-    });
-    if result.is_err() {
-        drop(f);
-        let _ = std::fs::remove_file(dest);
+    })
+    .and_then(|_| f.sync_all().map_err(|e| e.to_string()));
+    drop(f);
+    match result {
+        Ok(()) => std::fs::rename(&part, dest).map(|_| total).map_err(|e| format!("{}: {e}", dest.display())),
+        Err(e) => {
+            let _ = std::fs::remove_file(&part);
+            Err(e)
+        }
     }
-    result.map(|_| total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_download_keeps_the_existing_file() {
+        let dir = std::env::temp_dir().join(format!("lbr-dl-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("old.lbrlog");
+        std::fs::write(&dest, b"keep me").unwrap();
+        // Nothing listens on port 80 of this address, so the request fails.
+        let r = download_log("127.0.0.2", "00000001.lbrlog", &dest, |_| {});
+        assert!(r.is_err());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"keep me");
+        assert!(!dir.join("old.lbrlog.part").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn log_names_cannot_escape_the_logs_folder() {
+        let dest = std::env::temp_dir().join("lbr-never-written.lbrlog");
+        assert!(download_log("127.0.0.2", "../config", &dest, |_| {}).is_err());
+        assert!(!dest.exists());
+    }
 }

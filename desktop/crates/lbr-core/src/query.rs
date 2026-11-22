@@ -37,17 +37,18 @@ pub fn window(ch: &Channel, t0: i64, t1: i64, max_points: usize) -> Window {
     }
     // Min/max per time bucket, emitted in time order, with a NaN after any
     // bucket that held an unavailable sample so gaps stay visible.
-    let span = (t1 - t0).max(1) as f64;
+    let span = (t1 as f64 - t0 as f64).max(1.0);
     let width = span / max_points as f64;
+    let bucket_of = |t: i64| ((t as f64 - t0 as f64) / width).floor();
     let mut out = Window { decimated: true, ..Default::default() };
     let mut i = start;
     while i < end {
-        let bucket = ((ch.t_us[i] - t0) as f64 / width).floor();
+        let bucket = bucket_of(ch.t_us[i]);
         let mut lo = (f64::INFINITY, 0usize);
         let mut hi = (f64::NEG_INFINITY, 0usize);
         let mut gap: Option<i64> = None;
         let mut j = i;
-        while j < end && ((ch.t_us[j] - t0) as f64 / width).floor() == bucket {
+        while j < end && bucket_of(ch.t_us[j]) == bucket {
             let v = ch.values[j];
             if v.is_nan() {
                 gap.get_or_insert(ch.t_us[j]);
@@ -61,18 +62,26 @@ pub fn window(ch: &Channel, t0: i64, t1: i64, max_points: usize) -> Window {
             }
             j += 1;
         }
+        // Emit min, max and the gap marker in time order (plots need
+        // ascending x).
+        let mut pts: [(i64, f64); 3] = [(i64::MAX, 0.0); 3];
+        let mut n = 0;
         if lo.0.is_finite() {
-            let (a, b) = if lo.1 <= hi.1 { (lo, hi) } else { (hi, lo) };
-            out.t_us.push(ch.t_us[a.1] as f64);
-            out.values.push(a.0);
-            if b.1 != a.1 {
-                out.t_us.push(ch.t_us[b.1] as f64);
-                out.values.push(b.0);
+            pts[n] = (ch.t_us[lo.1], lo.0);
+            n += 1;
+            if hi.1 != lo.1 {
+                pts[n] = (ch.t_us[hi.1], hi.0);
+                n += 1;
             }
         }
         if let Some(t) = gap {
+            pts[n] = (t, f64::NAN);
+            n += 1;
+        }
+        pts[..n].sort_by_key(|p| p.0);
+        for &(t, v) in &pts[..n] {
             out.t_us.push(t as f64);
-            out.values.push(f64::NAN);
+            out.values.push(v);
         }
         i = j;
     }
@@ -185,5 +194,37 @@ pub fn stats(ch: &Channel, t0: i64, t1: i64) -> Stats {
         max: (n > 0).then_some(hi),
         mean,
         stddev: mean.map(|m| (sq / n as f64 - m * m).max(0.0).sqrt()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::Catalog;
+    use crate::session::{ChannelKind, ChannelMeta};
+
+    #[test]
+    fn decimated_points_stay_in_time_order() {
+        let mut s = Session::new(Catalog::latest(), "test");
+        let ch = s.add_channel(ChannelMeta {
+            id: "x".into(),
+            node: "n".into(),
+            name: "x".into(),
+            unit: String::new(),
+            kind: ChannelKind::Numeric,
+            description: String::new(),
+            rate_hz: None,
+            clock: "central",
+        });
+        for i in 0..2000i64 {
+            let v = if i % 20 == 0 { f64::NAN } else { ((i * 7) % 13) as f64 };
+            s.push_derived(ch, i * 50, v);
+        }
+        let w = window(&s.channels[ch], 0, 100_000, 100);
+        assert!(w.decimated);
+        assert!(w.t_us.windows(2).all(|p| p[0] <= p[1]), "times ascend");
+        assert!(w.values.iter().any(|v| v.is_nan()), "gaps survive decimation");
+        // Huge spans do not overflow.
+        let _ = window(&s.channels[ch], i64::MIN, i64::MAX, 100);
     }
 }

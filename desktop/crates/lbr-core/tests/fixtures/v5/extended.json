@@ -576,6 +576,13 @@
   },
   {
    "offset": 1270,
+   "type": "MALFORMED",
+   "record_type": 4,
+   "error": "unpack requires a buffer of 8 bytes",
+   "payload": "2c37290000000000230700000008000000000000"
+  },
+  {
+   "offset": 1300,
    "type": "END",
    "t_us": 9000000,
    "records_written": 0

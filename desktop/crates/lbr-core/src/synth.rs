@@ -159,7 +159,7 @@ impl Synth {
     pub fn new(cat: Catalog, seed: u64) -> Self {
         let frames = {
             let mut f: Vec<(u32, u64)> =
-                cat.frames.values().map(|f| (f.info.id, (1000 / f.info.rate_hz.max(1)) as u64)).collect();
+                cat.frames.values().map(|f| (f.info.id, (1000 / f.info.rate_hz.max(1)).max(1) as u64)).collect();
             f.sort();
             f
         };

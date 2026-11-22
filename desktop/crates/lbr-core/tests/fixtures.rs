@@ -232,9 +232,52 @@ fn extended_log_matches_reference_decoder() {
     assert_eq!(ratio.values[0], 2.75);
     assert!(ratio.values[1].is_nan());
     assert_eq!(s.string(ratio.reasons[&1]), "STALE");
-    assert_eq!(s.integrity.malformed_records, 1);
+    assert_eq!(s.integrity.malformed_records, 2);
     assert_eq!(s.integrity.unknown_records, 1);
     assert_eq!(s.integrity.tick_records, 3);
     assert_eq!(s.integrity.corrupt_regions, 1);
     assert!(s.integrity.end_record);
+}
+
+#[test]
+fn stream_sequences_are_tracked_per_sender() {
+    // Two senders interleaved on one UDP port must not look like loss.
+    let cat = catalog("v5");
+    let pkt = |source: u8, seq: u32| lbr_core::synth::packet(4, source, seq, 5_000_000 + seq as u64 * 1000, &[]);
+    let mut s = stream::StreamDecoder::new();
+    for seq in 0..5 {
+        assert!(s.push_datagram(&cat, &pkt(6, seq)).is_some());
+        assert!(s.push_datagram(&cat, &pkt(11, 100 + seq)).is_some());
+    }
+    assert_eq!(s.stats.lost_packets, 0);
+    // Reordered: 1,2,4,3,5,6 loses nothing and keeps every packet's data.
+    let mut s = stream::StreamDecoder::new();
+    for seq in [1, 2, 4, 3, 5, 6] {
+        assert!(s.push_datagram(&cat, &pkt(6, seq)).is_some(), "seq {seq} delivered");
+    }
+    assert_eq!((s.stats.lost_packets, s.stats.duplicate_packets), (0, 0));
+    // A repeat is dropped; a hole is lost once it leaves the window.
+    assert!(s.push_datagram(&cat, &pkt(6, 6)).is_none());
+    assert_eq!(s.stats.duplicate_packets, 1);
+    assert!(s.push_datagram(&cat, &pkt(6, 8)).is_some()); // 7 missing
+    assert_eq!(s.stats.lost_packets, 0);
+    assert!(s.push_datagram(&cat, &pkt(6, 8 + stream::REORDER_WINDOW + 1)).is_some());
+    assert!(s.stats.lost_packets >= 1);
+    // A reboot: the count and the clock both start again.
+    let before = s.stats.restarts;
+    assert!(s.push_datagram(&cat, &lbr_core::synth::packet(4, 6, 1, 200_000, &[])).is_some());
+    assert_eq!(s.stats.restarts, before + 1);
+}
+
+#[test]
+fn byte_stream_gaps_are_losses_at_once() {
+    let cat = catalog("v5");
+    let frame = |seq: u32| lbr_core::synth::stream_frame(&lbr_core::synth::packet(1, 6, seq, 1_000_000 + seq as u64, &[]));
+    let mut s = stream::StreamDecoder::new();
+    let mut bytes = Vec::new();
+    for seq in [0, 1, 4] {
+        bytes.extend(frame(seq));
+    }
+    assert_eq!(s.push_bytes(&cat, &bytes).len(), 3);
+    assert_eq!(s.stats.lost_packets, 2);
 }

@@ -66,6 +66,8 @@ def main():
     extra += can(2_700_800, 0x7EF, [1, 2])                                  # unknown id
     extra += can(2_700_900, ids["health_base"] + 16 * 2 + 3, [1, 2, 0, 0, 5, 0, 0, 0])
     extra += can(2_701_000, ids["health_base"] + 16 * 2 + 3, [1, 2, 9, 9, 5, 0, 0, 0])  # reserved set
+    # A health-page CAN record cut short (20 of 22 bytes): malformed.
+    extra += record(4, struct.pack("<QIBB", 2_701_100, ids["health_base"] + 16 * 2 + 3, 0, 8) + bytes(6))
     end = record(7, struct.pack("<QI", 9_000_000, 0))
     data = body + extra + end + b"\xa5\x5a\x06\x00\x10"                  # truncated tail
 

@@ -14,7 +14,7 @@ use lbr_core::stream::LinkStats;
 use lbr_core::Session;
 use serde::Serialize;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 #[derive(Default)]
 struct AppState {
@@ -64,12 +64,17 @@ fn summarize(s: &Session, live: bool) -> SessionSummary {
 }
 
 fn stop_live(state: &AppState) {
-    if let Some(l) = state.live.lock().unwrap().take() {
+    // Take it out first so the lock is not held while the thread joins.
+    let live = state.live.lock().unwrap().take();
+    if let Some(l) = live {
         l.stop();
     }
 }
 
 fn install(state: &AppState, session: Session, path: Option<PathBuf>) -> SessionSummary {
+    // A live link connected while this session loaded would otherwise keep
+    // appending to it.
+    stop_live(state);
     let summary = summarize(&session, false);
     *state.session.write().unwrap() = Some(session);
     *state.log_path.lock().unwrap() = path;
@@ -219,13 +224,17 @@ fn list_serial_ports() -> Vec<live::PortInfo> {
 }
 
 #[tauri::command]
-fn connect_live(
+async fn connect_live(
     state: State<'_, AppState>,
     spec: live::LiveSpec,
     record_path: Option<String>,
 ) -> Result<SessionSummary, String> {
     stop_live(&state);
-    let l = live::start(spec, state.session.clone(), record_path.map(PathBuf::from))?;
+    // Opening can take seconds (DNS, a TCP timeout); keep it off the UI thread.
+    let session = state.session.clone();
+    let l = tauri::async_runtime::spawn_blocking(move || live::start(spec, session, record_path.map(PathBuf::from)))
+        .await
+        .map_err(|e| e.to_string())??;
     *state.live.lock().unwrap() = Some(l);
     *state.log_path.lock().unwrap() = None;
     let guard = state.session.read().unwrap();
@@ -338,6 +347,15 @@ pub fn run() {
             central_download,
             defaults,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the app");
+        .build(tauri::generate_context!())
+        .expect("error while building the app")
+        .run(|app, event| {
+            // Stop a live link on exit so a recording gets its END record and
+            // its buffered tail is written.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app.try_state::<AppState>() {
+                    stop_live(&state);
+                }
+            }
+        });
 }

@@ -500,6 +500,10 @@ pub fn decode_can_frame(
     } else if can_id >= ids.health_base + 16 && dlc == 8 {
         let node = ((can_id - ids.health_base) >> 4) as i64;
         let page = (can_id & 0xF) as usize;
+        if cat.is_can_node(node) && page < HEALTH_PAGES && raw_data.len() < 8 {
+            // The reference decoder fails the whole record here (struct.error).
+            return Err(format!("health page {page}: need 8 bytes, have {}", raw_data.len()));
+        }
         match (cat.is_can_node(node) && page < HEALTH_PAGES)
             .then(|| decode_health_page(page, raw_data))
         {

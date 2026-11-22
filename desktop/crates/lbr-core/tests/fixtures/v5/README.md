@@ -20,9 +20,9 @@ the script, and run `cargo test -p lbr-core`.
 | `can_capture.bin` | `20e340bf0b4d0c3170fef78329b2b3c709179b22ef935e1dad097df5b395800e` |
 | `can_capture.json` | `e444403c540fdc41f79fb1b99fe659b710c572a0d4f553b6b9189ff5aafb2572` |
 | `catalog.json` | `dba749348cea0160d4ac821137ba79d82dd564762eb48b4fc49fb21ceb4f6b1f` |
-| `extended.csv` | `614e9678e164eddd14697f2406e0cab91e28c4524a86b0360dc0caf87a0554a9` |
-| `extended.json` | `9c89aca60f89fba395c75defe1afcd23bdd387c4883f19cb4675064f8e3e0d27` |
-| `extended.lbr` | `debeb72bd2580540ef54d18d594393c83b9ddca55855021d94a8e60a645d1834` |
+| `extended.csv` | `bd48886e4831f4550ffc44d69e45114e559b29c6c92847915c06b7ec6b204148` |
+| `extended.json` | `7f920ecf202685da4c17baebb0c0bfabdc14b3413e3a64de41e6a3bcc6d9cf5a` |
+| `extended.lbr` | `d47986145cf589e5f17251ffa6cb431559843f87544b5fe4db30cebabc5a963b` |
 | `health.bin` | `371cce08e6cc82dddab328489410030f0250674aa8c89d2716ced546fd6cc886` |
 | `health.json` | `1d0fda9744686c73d6442320aa4e575342b480a7b9e701d997235954086aa06d` |
 | `samples.bin` | `60f33de67a54102fd2ff44d3813715f7e296377bef139d24211a71d599f50363` |

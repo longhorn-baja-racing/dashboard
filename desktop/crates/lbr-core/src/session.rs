@@ -163,6 +163,12 @@ pub struct Session {
 
 const MAX_REGIONS: usize = 64;
 
+/// Microseconds as stored: a (corrupt) time past i64 saturates, never wraps
+/// negative.
+fn time_i64(t: u64) -> i64 {
+    t.min(i64::MAX as u64) as i64
+}
+
 impl Session {
     pub fn new(catalog: Catalog, source: impl Into<String>) -> Self {
         let logger = catalog.node_name(catalog.central);
@@ -245,14 +251,14 @@ impl Session {
     }
 
     fn push_number(&mut self, ch: usize, t: u64, v: f64) {
-        self.channels[ch].push(t as i64, v);
+        self.channels[ch].push(time_i64(t), v);
     }
 
     fn push_unavailable(&mut self, ch: usize, t: u64, reason: &str) {
         let r = self.intern(reason);
         let c = &mut self.channels[ch];
         let i = c.t_us.len() as u32;
-        c.push(t as i64, f64::NAN);
+        c.push(time_i64(t), f64::NAN);
         c.reasons.insert(i, r);
         if c.meta.kind == ChannelKind::Event || c.meta.kind == ChannelKind::Text {
             c.labels.push(r);
@@ -262,7 +268,7 @@ impl Session {
     fn push_label(&mut self, ch: usize, t: u64, label: &str, v: f64) {
         let l = self.intern(label);
         let c = &mut self.channels[ch];
-        c.push(t as i64, v);
+        c.push(time_i64(t), v);
         c.labels.push(l);
     }
 
@@ -377,7 +383,7 @@ impl Session {
                 });
                 let l = self.intern(&label);
                 let c = &mut self.channels[ch];
-                c.push(t as i64, *err_flags as f64);
+                c.push(time_i64(t), *err_flags as f64);
                 c.labels.push(l);
             }
             CanContent::HealthPage { fields, .. } => {
