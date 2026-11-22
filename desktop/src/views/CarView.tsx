@@ -4,10 +4,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { displayUnit, formatValue } from "../lib/format";
-import { useReadouts } from "../lib/readouts";
+import { readoutTime, time } from "../lib/store";
+import { SeriesCache, upper } from "../lib/seriesCache";
 import { theme } from "../lib/theme";
-import { CarScene, CORNERS, type CameraPreset, type Pose } from "./car3d";
-import { autoAssign, dropHandlers, SlotPanel, slotValue, type SlotDef, type ViewProps } from "./slots";
+import type { Readout } from "../backend";
+import { CarScene, CORNERS, WHEELBASE, type CameraPreset, type Pose } from "./car3d";
+import { autoAssign, dropHandlers, SlotPanel, type SlotDef, type ViewProps } from "./slots";
 
 
 export const CAR_SLOTS: SlotDef[] = [
@@ -36,20 +38,65 @@ export const CAR_SLOTS: SlotDef[] = [
 
 const G = 9.80665;
 
+/** derived/terrain/* (lbr-core terrain.rs), in this order. */
+const TERRAIN = ["x", "y", "z", "heading", "distance", "bump_left", "bump_right"].map((k) => `derived/terrain/${k}`);
+const [TX, TY, TZ, TH, TD, TBL, TBR] = TERRAIN;
+
+/** The terrain stretch the ribbon shows, rebased on `origin`. */
+interface Stretch {
+  version: number;
+  origin: { x: number; y: number; z: number };
+  t: Float64Array;
+  dist: Float64Array;
+  z: Float64Array;
+  bumpL: Float64Array;
+  bumpR: Float64Array;
+}
+
+/** Linear interpolation of `v` at `x` over ascending `xs`. */
+function interp(xs: Float64Array, v: Float64Array, x: number): number | null {
+  if (!xs.length) return null;
+  const i = upper(xs, x);
+  if (i === 0) return Number.isFinite(v[0]) ? v[0] : null;
+  if (i >= xs.length) return Number.isFinite(v[xs.length - 1]) ? v[xs.length - 1] : null;
+  const x0 = xs[i - 1];
+  const x1 = xs[i];
+  const f = x1 > x0 ? (x - x0) / (x1 - x0) : 0;
+  const r = v[i - 1] + (v[i] - v[i - 1]) * f;
+  return Number.isFinite(r) ? r : null;
+}
+
+interface Hud {
+  values: Record<string, number | null>;
+  readouts: Map<string, Readout>;
+  terrain: boolean;
+}
+
 export function CarView(props: ViewProps) {
   const { channelMap, revision, slots, onSlots, channels } = props;
   const holder = useRef<HTMLDivElement>(null);
   const sc = useRef<CarScene | null>(null);
   const [preset, setPreset] = useState<CameraPreset>("chase");
+  const [hud, setHud] = useState<Hud>({ values: {}, readouts: new Map(), terrain: false });
   const ids = useMemo(() => [...new Set(Object.values(slots).filter((x): x is string => !!x))], [slots]);
-  const readouts = useReadouts(ids, revision);
-  const v = (k: string) => slotValue(slots, readouts, k);
+  const hasTerrain = TERRAIN.every((id) => channelMap.has(id));
+
+  // Local caches: a few seconds of every slot signal, and a longer stretch
+  // of terrain, so each frame samples memory instead of asking the backend.
+  const poseCache = useMemo(() => new SeriesCache(3e6, 6e6, 1500), []);
+  const terrainCache = useMemo(() => new SeriesCache(15e6, 20e6, 1400), []);
+  const live = useRef({ slots, revision, hasTerrain });
+  const redraw = useRef<() => void>(() => {});
+  live.current = { slots, revision, hasTerrain };
 
   // First open: fill the slots from the catalog.
   useEffect(() => {
     if (Object.keys(slots).length === 0 && channels.length) onSlots(autoAssign(CAR_SLOTS, channels, {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channels.length]);
+
+  useEffect(() => poseCache.setIds(ids), [ids, poseCache]);
+  useEffect(() => terrainCache.setIds(hasTerrain ? TERRAIN : []), [hasTerrain, terrainCache]);
 
   useEffect(() => {
     const el = holder.current!;
@@ -58,29 +105,151 @@ export function CarView(props: ViewProps) {
     const ro = new ResizeObserver(() => s.resize());
     ro.observe(el);
     s.resize();
+
+    let stretch: Stretch | null = null;
+    let frame = 0;
+    let lastHud = 0;
+    let hudTimer = 0;
+
+    // Rebuild the ribbon when a new terrain stretch arrives.
+    const rebuild = (t: number) => {
+      const get = (id: string) => terrainCache.get(id);
+      const x = get(TX);
+      const y = get(TY);
+      const z = get(TZ);
+      const h = get(TH);
+      const d = get(TD);
+      const bl = get(TBL);
+      const br = get(TBR);
+      if (!x || !y || !z || !h || !d || !bl || !br || x.t.length < 2) {
+        stretch = null;
+        s.setTerrain(null);
+        return;
+      }
+      // Rebase on the car's position now, so 32-bit GPU floats stay precise.
+      const origin = {
+        x: terrainCache.lerp(TX, t) ?? x.v[0],
+        y: terrainCache.lerp(TY, t) ?? y.v[0],
+        z: terrainCache.lerp(TZ, t) ?? z.v[0],
+      };
+      const shift = stretch
+        ? { dx: origin.x - stretch.origin.x, dy: origin.y - stretch.origin.y, dz: origin.z - stretch.origin.z }
+        : undefined;
+      const rx = x.v.map((v) => v - origin.x);
+      const ry = y.v.map((v) => v - origin.y);
+      const rz = z.v.map((v) => v - origin.z);
+      stretch = { version: terrainCache.version, origin, t: x.t, dist: d.v, z: rz, bumpL: bl.v, bumpR: br.v };
+      s.setTerrain({ x: rx, y: ry, z: rz, heading: h.v, bumpL: bl.v, bumpR: br.v }, shift);
+    };
+
+    const draw = () => {
+      frame = 0;
+      const { slots: sl, revision: rev, hasTerrain: ht } = live.current;
+      const t = readoutTime(time.get());
+      if (t === null) return;
+      poseCache.ensure(t, rev);
+      if (ht) terrainCache.ensure(t, rev);
+      if (ht && (!stretch || stretch.version !== terrainCache.version)) rebuild(t);
+
+      const at = (k: string) => poseCache.at(sl[k], t);
+      const smooth = (k: string) => poseCache.lerp(sl[k], t);
+      // Terrain: where the car is, and the ground under each wheel. The
+      // fronts sit on the bump they measure now; the rears on what the
+      // fronts crossed a wheelbase back along the path.
+      let position: Pose["position"] = null;
+      let heading = smooth("yaw");
+      const ground = { FL: 0, FR: 0, BL: 0, BR: 0 };
+      if (stretch) {
+        const st = stretch;
+        const px = terrainCache.lerp(TX, t);
+        const py = terrainCache.lerp(TY, t);
+        const pz = terrainCache.lerp(TZ, t);
+        const s0 = terrainCache.lerp(TD, t);
+        const hd = terrainCache.lerp(TH, t);
+        if (px !== null && py !== null && pz !== null && s0 !== null) {
+          position = { x: px - st.origin.x, y: py - st.origin.y, z: pz - st.origin.z };
+          heading = hd;
+          const zr = interp(st.dist, st.z, s0 - WHEELBASE) ?? position.z;
+          ground.FL = terrainCache.lerp(TBL, t) ?? 0;
+          ground.FR = terrainCache.lerp(TBR, t) ?? 0;
+          ground.BL = zr - position.z + (interp(st.dist, st.bumpL, s0 - WHEELBASE) ?? 0);
+          ground.BR = zr - position.z + (interp(st.dist, st.bumpR, s0 - WHEELBASE) ?? 0);
+        }
+      }
+      // GPS course is a compass heading (clockwise); yaw is counter-clockwise.
+      if (!stretch && heading !== null && /GPS_COURSE$/.test(sl.yaw ?? "")) heading = -heading;
+      const corners = {} as Pose["corners"];
+      for (const c of CORNERS) {
+        corners[c] = {
+          travel: smooth(`travel_${c}`),
+          art: smooth(`art_${c}`),
+          ax: smooth(`ax_${c}`),
+          ay: smooth(`ay_${c}`),
+          az: smooth(`az_${c}`),
+          temp: at(`temp_${c}`),
+          ground: ground[c],
+        };
+      }
+      s.pose({
+        roll: smooth("roll"),
+        pitch: smooth("pitch"),
+        yaw: heading,
+        steer: smooth("steer"),
+        bodyAccel: [smooth("ax"), smooth("ay")],
+        corners,
+        position,
+      });
+
+      // Text updates about ten times a second are plenty; a skipped one is
+      // caught up shortly after, so a paused view still settles.
+      const now = performance.now();
+      if (now - lastHud <= 100) {
+        clearTimeout(hudTimer);
+        hudTimer = window.setTimeout(schedule, 110 - (now - lastHud));
+      } else {
+        lastHud = now;
+        const values: Record<string, number | null> = {};
+        const readouts = new Map<string, Readout>();
+        for (const k of Object.keys(sl)) {
+          const id = sl[k];
+          const v = at(k);
+          values[k] = v;
+          if (id) readouts.set(id, { id, t_us: t, value: v, label: null, available: v !== null });
+        }
+        setHud({ values, readouts, terrain: !!stretch });
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
+    redraw.current = schedule;
+    const unsub = time.subscribe(schedule);
+    poseCache.onUpdate = schedule;
+    terrainCache.onUpdate = schedule;
+    schedule();
     return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(hudTimer);
+      unsub();
+      poseCache.onUpdate = null;
+      terrainCache.onUpdate = null;
       ro.disconnect();
       s.dispose();
       sc.current = null;
     };
-  }, []);
+  }, [poseCache, terrainCache]);
 
-  // Pose the car whenever the readings change.
+  // Slots or data changed: draw again with them.
   useEffect(() => {
-    const corners = {} as Pose["corners"];
-    for (const c of CORNERS) {
-      corners[c] = { travel: v(`travel_${c}`), art: v(`art_${c}`), ax: v(`ax_${c}`), ay: v(`ay_${c}`), az: v(`az_${c}`), temp: v(`temp_${c}`) };
+    const t = readoutTime(time.get());
+    if (t !== null) {
+      poseCache.ensure(t, revision);
+      if (hasTerrain) terrainCache.ensure(t, revision);
     }
-    // The yaw slot may hold GPS_COURSE, a compass heading that grows clockwise.
-    const yawRaw = v("yaw");
-    const yaw = yawRaw !== null && /GPS_COURSE$/.test(slots.yaw ?? "") ? -yawRaw : yawRaw;
-    sc.current?.pose({ roll: v("roll"), pitch: v("pitch"), yaw, steer: v("steer"), bodyAccel: [v("ax"), v("ay")], corners });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readouts, slots]);
+    redraw.current();
+  }, [slots, revision, hasTerrain, poseCache, terrainCache]);
 
-  const roll = v("roll");
-  const pitch = v("pitch");
-  const yaw = v("yaw");
+  const v = (k: string) => hud.values[k] ?? null;
   const speedId = slots.speed;
   const speedUnit = speedId ? displayUnit(speedId, channelMap.get(speedId)?.unit ?? "") : "";
   const presets: [CameraPreset, string][] = [
@@ -110,9 +279,9 @@ export function CarView(props: ViewProps) {
           ))}
         </div>
         <div className="hud hud-tl">
-          <div className="hud-row"><span>Roll</span><b>{formatValue(roll, "deg")}</b></div>
-          <div className="hud-row"><span>Pitch</span><b>{formatValue(pitch, "deg")}</b></div>
-          <div className="hud-row"><span>Yaw</span><b>{formatValue(yaw, "deg")}</b></div>
+          <div className="hud-row"><span>Roll</span><b>{formatValue(v("roll"), "deg")}</b></div>
+          <div className="hud-row"><span>Pitch</span><b>{formatValue(v("pitch"), "deg")}</b></div>
+          <div className="hud-row"><span>Yaw</span><b>{formatValue(v("yaw"), "deg")}</b></div>
           <div className="hud-row"><span>Steering</span><b>{formatValue(v("steer"), "deg")}</b></div>
           <div className="hud-row"><span>Speed</span><b>{formatValue(v("speed"), speedUnit)}</b></div>
           <div className="hud-legend">
@@ -120,7 +289,12 @@ export function CarView(props: ViewProps) {
             <span><i style={{ background: theme.green }} />vertical</span>
             <span><i style={{ background: theme.accent }} />body accel</span>
           </div>
-          <div className="hud-note">Attitude is estimated from the IMUs (sensor X forward, Y left, Z up assumed).</div>
+          <div className="hud-note">
+            {hud.terrain
+              ? "Ground is a rough estimate: path from speed and yaw, slope from pitch, bumps from the front hub accelerometers."
+              : "No terrain estimate (needs the chassis IMU and a speed signal)."}{" "}
+            Attitude assumes sensor X forward, Y left, Z up.
+          </div>
         </div>
         <div className="hud hud-bl">
           <Pedal label="Gas" value={v("gas")} color={theme.green} />
@@ -133,7 +307,7 @@ export function CarView(props: ViewProps) {
           ))}
         </div>
       </div>
-      <SlotPanel slots={CAR_SLOTS} values={slots} channels={channelMap} readouts={readouts} onChange={onSlots} onAuto={() => onSlots(autoAssign(CAR_SLOTS, channels, slots))} />
+      <SlotPanel slots={CAR_SLOTS} values={slots} channels={channelMap} readouts={hud.readouts} onChange={onSlots} onAuto={() => onSlots(autoAssign(CAR_SLOTS, channels, slots))} />
     </div>
   );
 }

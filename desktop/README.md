@@ -61,10 +61,11 @@ All of this data is fictional.
   X, ...). *Auto* fills them from the catalog names; drag a signal onto a slot
   to change one, or drag a whole group from the sidebar (for example
   `corner_fl`) onto the view to fill every slot it matches.
-  - *3D car*: body roll and pitch, yaw turning the ground, steering, an
-    acceleration vector and vertical load arrow at every hub, hub
-    articulation, brake temperature on the wheels, pedals and a g-g plot.
-    Suspension travel slots are empty until the car has a travel sensor.
+  - *3D car*: the car drives over an estimated terrain (see below), with
+    body roll and pitch, steering, an acceleration vector and vertical load
+    arrow at every hub, hub articulation, brake temperature on the discs,
+    pedals and a g-g plot. Camera presets follow the car. Suspension travel
+    slots are empty until the car has a travel sensor.
   - *Strain*: every strain channel (unit microstrain or a `STRESS_n` /
     `STRAIN_n` name) as a color-scaled grid with sparklines, or placed on a
     top view of the car where each sensor is mounted. Any number of sensors
@@ -82,11 +83,22 @@ All of this data is fictional.
 ### Derived signals
 
 `derived/...` channels are computed when a session loads (and as live data
-arrives): roll, pitch and yaw of the chassis and of every wheel hub from its
-IMU (a complementary filter of gyro and accelerometer), and each hub's roll and
-pitch relative to the chassis. They assume sensor X forward, Y left, Z up;
-the firmware leaves mounting transforms to session metadata that is not
-defined yet, so treat them as estimates. Yaw is integrated gyro and drifts.
+arrives). All of them are estimates:
+
+- Roll, pitch and yaw of the chassis and of every wheel hub from its IMU: a
+  complementary filter of the gyro and a low-passed accelerometer. The
+  chassis accelerometer has the car's own acceleration (from the speed and
+  yaw rate) removed first, so corners do not read as body roll. Each hub's
+  roll and pitch relative to the chassis approximate suspension
+  articulation. Yaw is integrated gyro and drifts.
+- `derived/terrain/*`, the ground the 3D view draws: the path from speed
+  integrated along the yaw, elevation from the low-passed chassis pitch
+  (leaking back over 20 s, so only local relief remains), and the bump
+  height under each front wheel from its hub accelerometer. It is good over
+  the tens of meters the view shows, not as a map.
+
+They assume sensor X forward, Y left, Z up; the firmware leaves mounting
+transforms to session metadata that is not defined yet.
 
 ## Layout
 
