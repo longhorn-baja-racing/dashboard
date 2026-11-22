@@ -17,6 +17,7 @@ pub mod records;
 pub mod session;
 pub mod stream;
 pub mod synth;
+pub mod terrain;
 
 pub use catalog::Catalog;
 

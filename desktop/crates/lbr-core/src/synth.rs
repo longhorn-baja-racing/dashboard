@@ -128,7 +128,12 @@ struct Vehicle {
     cvt_temp: f64,
     fuel: f64,
     battery: [f64; 5],
+    /// Ground height under each wheel (FL, FR, BL, BR), meters.
     bump: [f64; 4],
+    road_prev: [[f64; 2]; 4],
+    road_acc: [f64; 4],
+    road_init: bool,
+    susp_pitch: f64,
     /// Chassis roll (right side down +) and pitch (nose down +), degrees,
     /// and their rates in degrees per second.
     roll: f64,
@@ -256,43 +261,64 @@ impl Synth {
         for b in &mut v.battery {
             *b = (*b - 0.0009 * dt).max(0.0);
         }
-        // Terrain: a smooth road profile along the distance driven (mm); the
-        // left and right tracks differ and the rears follow the fronts 1.3 m
-        // later over the same bumps.
+        // Terrain, fixed in space along the distance driven: rolling hills
+        // (which pitch the car), a bumpy surface that differs between the
+        // left and right tracks, and a whoops section each lap. The rears
+        // roll over the fronts' tracks a wheelbase (1.56 m) later.
         let road = |d: f64, side: f64| -> f64 {
-            [(0.8, 2.0, 0.0), (2.1, 4.0, 1.3), (4.7, 7.0, 2.1), (11.0, 10.0, 0.4)]
+            let surface: f64 = [(0.8, 0.0025, 0.0), (2.1, 0.01, 1.3), (4.7, 0.022, 2.1), (11.0, 0.04, 0.4)]
                 .iter()
                 .map(|&(len, amp, ph)| amp * (std::f64::consts::TAU * d / len + ph + side * 1.7).sin())
-                .sum()
+                .sum();
+            let lap = d.rem_euclid(480.0);
+            // Smooth rollers: whole periods, so the section starts and ends flat.
+            let whoops = if (300.0..330.0).contains(&lap) {
+                0.045 * (1.0 - (std::f64::consts::TAU * (lap - 300.0) / 2.5).cos())
+            } else {
+                0.0
+            };
+            surface + whoops
+        };
+        let grade = |d: f64| -> f64 {
+            // d(elevation)/d(distance) of 1.2 m hills every 70 m and 0.5 m every 23 m.
+            let tau = std::f64::consts::TAU;
+            1.2 * tau / 70.0 * (tau * d / 70.0).cos() + 0.5 * tau / 23.0 * (tau * d / 23.0 + 0.7).cos()
         };
         let d = v.distance;
-        v.bump = [road(d, 0.0), road(d, 1.0), road(d - 1.3, 0.0), road(d - 1.3, 1.0)];
-        let scale = (v.speed / 8.0).min(1.0);
-        for b in &mut v.bump {
-            *b *= scale / 6.0;
+        let heights = [road(d, 0.0), road(d, 1.0), road(d - 1.56, 0.0), road(d - 1.56, 1.0)];
+        for (c, &h) in heights.iter().enumerate() {
+            // Ground acceleration under each wheel, by finite differences.
+            let [h1, h2] = v.road_prev[c];
+            v.road_acc[c] = if dt > 0.0 && v.road_init { (h - 2.0 * h1 + h2) / (dt * dt) } else { 0.0 };
+            v.road_prev[c] = [h, h1];
         }
+        v.road_init = true;
+        v.bump = heights;
         // Body motion: roll with lateral acceleration, dive under braking and
-        // squat on throttle, each a damped first-order response, plus the
-        // roll and pitch the bumps put in.
+        // squat on throttle, the grade of the hill, and the roll and pitch the
+        // bumps put in; each a damped first-order response.
         let lat = v.speed * v.yaw_rate;
         let b = v.bump;
-        let roll_target = 3.5 * lat / GRAVITY + 0.04 * ((b[1] + b[3]) - (b[0] + b[2]));
-        let pitch_target = -2.8 * v.accel / GRAVITY + 0.03 * ((b[0] + b[1]) - (b[2] + b[3]));
+        let roll_target = 3.5 * lat / GRAVITY + 20.0 * ((b[1] + b[3]) - (b[0] + b[2]));
+        // Suspension pitch (dive, squat, bumps) moves the springs; the hill's
+        // grade tilts the whole car without compressing them.
+        let susp_target = -2.8 * v.accel / GRAVITY + 15.0 * ((b[2] + b[3]) - (b[0] + b[1]));
         let k = (dt * 8.0).min(1.0);
         let (r0, p0) = (v.roll, v.pitch);
         v.roll += (roll_target - v.roll) * k;
-        v.pitch += (pitch_target - v.pitch) * k;
+        v.susp_pitch += (susp_target - v.susp_pitch) * k;
+        v.pitch = v.susp_pitch - grade(d).atan().to_degrees();
         v.roll_rate = (v.roll - r0) / dt;
         v.pitch_rate = (v.pitch - p0) / dt;
-        // Travel: static sag, plus body roll/pitch at each corner (track and
-        // wheelbase of about 1.3 m), plus the corner's own bump.
+        // Travel: static sag, plus body roll/pitch at each corner, plus most
+        // of the corner's own bump (the tire takes the rest).
         let old = v.travel;
         let roll_mm = v.roll.to_radians() * 650.0;
-        let pitch_mm = v.pitch.to_radians() * 700.0;
+        let pitch_mm = v.susp_pitch.to_radians() * 700.0;
         let signs = [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)];
         for c in 0..4 {
             let (rs, ps) = signs[c];
-            v.travel[c] = (90.0 + rs * roll_mm + ps * pitch_mm + b[c] * 6.0).clamp(0.0, 250.0);
+            v.travel[c] = (90.0 + rs * roll_mm + ps * pitch_mm + b[c] * 700.0).clamp(0.0, 250.0);
             v.travel_rate[c] = (v.travel[c] - old[c]) / dt;
         }
         let heave = (v.travel.iter().sum::<f64>() / 4.0 - old.iter().sum::<f64>() / 4.0) / dt;
@@ -363,7 +389,15 @@ impl Synth {
                     match axis {
                         'X' => v.accel * pitch.cos() - GRAVITY * pitch.sin() + n * vib,
                         'Y' => lateral * roll.cos() + GRAVITY * roll.sin() * pitch.cos() + n * vib,
-                        _ => GRAVITY * roll.cos() * pitch.cos() + v.heave_accel + n * vib * 2.0,
+                        _ => {
+                            // The unsprung hub follows the ground; the body
+                            // feels a filtered share through the springs.
+                            let ground = match corner {
+                                Some(c) => v.road_acc[c] * 0.9,
+                                None => v.road_acc.iter().sum::<f64>() * 0.03,
+                            };
+                            GRAVITY * roll.cos() * pitch.cos() + v.heave_accel + ground.clamp(-300.0, 300.0) + n * vib * 2.0
+                        }
                     }
                 } else {
                     match axis {

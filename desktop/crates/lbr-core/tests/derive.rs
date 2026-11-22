@@ -32,3 +32,23 @@ fn attitude_from_synthetic_run() {
     assert!(br.values.iter().any(|v| v.is_nan()) || !br.is_empty());
     assert!(s.channel_index("derived/corner_fl/roll_rel").is_some());
 }
+
+#[test]
+fn terrain_estimate_follows_the_synthetic_loop() {
+    // The demo drives a 120 m radius loop over hills and bumps: dead
+    // reckoning should trace that circle, relief should stay a few meters
+    // and bumps within the clamp; all channels share the chassis clock.
+    let data = lbr_core::synth::synth_log(lbr_core::Catalog::latest(), 120.0, 3);
+    let s = lbr_core::load_log(&data, None, |_| {}, &AtomicBool::new(false)).unwrap();
+    let get = |id: &str| &s.channels[s.channel_index(id).unwrap_or_else(|| panic!("missing {id}"))];
+    let (x, y, z) = (get("derived/terrain/x"), get("derived/terrain/y"), get("derived/terrain/z"));
+    let width = x.values.iter().fold(f64::MIN, |m, v| m.max(*v)) - x.values.iter().fold(f64::MAX, |m, v| m.min(*v));
+    let height = y.values.iter().fold(f64::MIN, |m, v| m.max(*v)) - y.values.iter().fold(f64::MAX, |m, v| m.min(*v));
+    assert!((200.0..280.0).contains(&width) && (200.0..280.0).contains(&height), "loop {width} x {height} m");
+    assert!(z.values.iter().all(|v| v.abs() < 6.0), "relief stays local");
+    for id in lbr_core::terrain::TERRAIN_IDS {
+        let c = get(id);
+        assert_eq!(c.t_us, x.t_us, "{id} shares the chassis clock");
+    }
+    assert!(get("derived/terrain/bump_left").values.iter().all(|v| v.abs() <= 0.3));
+}

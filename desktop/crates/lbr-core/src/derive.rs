@@ -17,12 +17,17 @@ use std::collections::HashMap;
 use crate::session::{ChannelKind, Session};
 
 const TAU_S: f64 = 1.0;
+const G: f64 = 9.80665;
+/// Low-pass of the accelerometer before it is used as the gravity reference.
+const ACC_TAU_S: f64 = 0.2;
 /// A gap longer than this restarts a filter from the accelerometer.
 const MAX_GAP_S: f64 = 0.5;
 
 #[derive(Debug, Clone, Default)]
 struct Filter {
     ready: bool,
+    /// Low-passed accelerometer (the gravity reference): bumps average out.
+    acc: [f64; 3],
     roll: f64,
     pitch: f64,
     yaw: f64,
@@ -55,10 +60,22 @@ struct Relative {
 /// IMU tag -> (node, channel indices of accel X/Y/Z and gyro X/Y/Z).
 type ImuInputs = HashMap<String, (String, [Option<usize>; 6])>;
 
+/// Speed for compensating the chassis accelerometer: (channel, factor to m/s).
+#[derive(Debug, Clone, Default)]
+struct Speed {
+    channel: Option<(usize, f64)>,
+    ptr: usize,
+    v: f64,
+    dvdt: f64,
+    last: Option<(i64, f64)>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Deriver {
+    speed: Speed,
     sets: Vec<ImuSet>,
     relative: Vec<Relative>,
+    terrain: Option<crate::terrain::Terrain>,
     seen_channels: usize,
 }
 
@@ -83,7 +100,22 @@ impl Deriver {
         if s.channels.len() == self.seen_channels {
             return;
         }
+        self.discover_imus(s);
+        if self.speed.channel.is_none() {
+            self.speed.channel = crate::terrain::speed_channel(s);
+        }
+        // Terrain needs chassis attitude and a speed; a live session may
+        // bring the speed later, so look again whenever channels appear.
+        if self.terrain.is_none() {
+            if let Some(ch) = self.sets.iter().find(|x| x.is_chassis) {
+                let (yaw, pitch) = (ch.out[2], ch.out[1]);
+                self.terrain = crate::terrain::Terrain::discover(s, yaw, pitch);
+            }
+        }
         self.seen_channels = s.channels.len();
+    }
+
+    fn discover_imus(&mut self, s: &mut Session) {
         // tag -> (node, [ax, ay, az, gx, gy, gz])
         let mut found: ImuInputs = HashMap::new();
         for (i, c) in s.channels.iter().enumerate() {
@@ -149,6 +181,7 @@ impl Deriver {
     pub fn update(&mut self, s: &mut Session) {
         self.discover(s);
         let chassis = self.sets.iter().position(|x| x.is_chassis);
+        let speed = &mut self.speed;
         for set in &mut self.sets {
             let mut out: Vec<(i64, [f64; 3])> = Vec::new();
             {
@@ -164,14 +197,54 @@ impl Deriver {
                             None => f64::NAN,
                         };
                     }
-                    let [gxv, gyv, gzv, ax, ay, az] = v;
+                    let [gxv, gyv, gzv, mut rax, mut ray, raz] = v;
+                    // Chassis: remove the car's own acceleration (speeding up,
+                    // cornering) so only gravity tilts the reference.
+                    if set.is_chassis {
+                        if let Some((sc, factor)) = speed.channel {
+                            if let Some(i) = seek(&ch[sc].t_us, &mut speed.ptr, t) {
+                                let sv = ch[sc].values[i] * factor;
+                                if sv.is_finite() {
+                                    if let Some((lt, lv)) = speed.last {
+                                        let span = (ch[sc].t_us[i] - lt) as f64 / 1e6;
+                                        if span > 0.0 && span < 1.0 {
+                                            let raw = (sv - lv) / span;
+                                            speed.dvdt += (raw - speed.dvdt) * 0.3;
+                                        }
+                                    }
+                                    if speed.last.is_none_or(|(lt, _)| ch[sc].t_us[i] != lt) {
+                                        speed.last = Some((ch[sc].t_us[i], sv));
+                                    }
+                                    speed.v = sv;
+                                }
+                            }
+                            if !gzv.is_nan() {
+                                rax -= speed.dvdt;
+                                ray -= speed.v * gzv;
+                            }
+                        }
+                    }
                     let f = &mut set.filter;
+                    // Gravity reference: the accelerometer low-passed, so
+                    // wheel impacts (large on unsprung hubs) average out.
+                    let raw_ok = !(rax.is_nan() || ray.is_nan() || raz.is_nan());
+                    if raw_ok {
+                        let step = (t - f.last_t) as f64 / 1e6;
+                        let k = if f.ready && step > 0.0 && step <= MAX_GAP_S { (step / ACC_TAU_S).min(1.0) } else { 1.0 };
+                        for (i, x) in [rax, ray, raz].into_iter().enumerate() {
+                            f.acc[i] += (x - f.acc[i]) * k;
+                        }
+                    }
+                    let (ax, ay, az) = if raw_ok { (f.acc[0], f.acc[1], f.acc[2]) } else { (f64::NAN, f64::NAN, f64::NAN) };
                     if gxv.is_nan() || gyv.is_nan() || gzv.is_nan() {
                         f.ready = false;
                         out.push((t, [f64::NAN; 3]));
                         continue;
                     }
-                    let acc_ok = !(ax.is_nan() || ay.is_nan() || az.is_nan()) && (ax * ax + ay * ay + az * az) > 1.0;
+                    // Trust the accelerometer's gravity direction only near 1 g:
+                    // during impacts and hard maneuvers the gyro carries the angle.
+                    let norm = (ax * ax + ay * ay + az * az).sqrt();
+                    let acc_ok = !(ax.is_nan() || ay.is_nan() || az.is_nan()) && (norm - G).abs() < 0.25 * G;
                     let dt = (t - f.last_t) as f64 / 1e6;
                     if !f.ready || dt <= 0.0 || dt > MAX_GAP_S {
                         if !acc_ok {
@@ -213,6 +286,9 @@ impl Deriver {
             }
         }
         let Some(ch) = chassis else { return };
+        if let Some(terrain) = self.terrain.as_mut() {
+            terrain.update(s);
+        }
         let chassis_out = self.sets[ch].out;
         for rel in &mut self.relative {
             let hub_out = self.sets[rel.hub].out;
