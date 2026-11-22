@@ -6,6 +6,7 @@ import { LineGraph, type Axis, type Series } from "./components/LineGraph";
 import { SessionPanel } from "./components/SessionPanel";
 import { Sidebar } from "./components/Sidebar";
 import { Timeline } from "./components/Timeline";
+import { ViewBoundary } from "./components/ViewBoundary";
 import { nextColor, SERIES_COLORS } from "./lib/colors";
 import { formatBytes, formatClock, formatCount } from "./lib/format";
 import { clampView, time, type Range } from "./lib/store";
@@ -59,6 +60,8 @@ export default function App() {
   const [revision, setRevision] = useState(0);
   const [{ tabs, active }, setLayout] = useState(loadLayout);
   const [connectOpen, setConnectOpen] = useState(false);
+  const modalOpen = useRef(false);
+  modalOpen.current = connectOpen;
   const [loading, setLoading] = useState<{ label: string; fraction: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
@@ -95,9 +98,27 @@ export default function App() {
   }, []);
 
   const report = (e: unknown) => setError(String(e).replace(/^Error: /, ""));
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 12000);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  // One load at a time: a second Ctrl+O or file drop during a load is ignored.
+  const busy = useRef(false);
+  // Opening a log stops any live link first; if the open then fails or is
+  // cancelled, show what the backend holds now instead of a dead live view.
+  const resync = useCallback(async () => {
+    const s = await backend.summary();
+    setSummary(s ? { ...s } : null);
+    setRevision((r) => r + 1);
+    if (s && !s.live) time.set({ follow: false });
+  }, []);
 
   const openPath = useCallback(
     async (path: string) => {
+      if (busy.current) return;
+      busy.current = true;
       const name = path.split(/[\\/]/).pop() ?? path;
       setLoading({ label: name, fraction: 0 });
       try {
@@ -105,11 +126,13 @@ export default function App() {
         setLiveStatus(null);
       } catch (e) {
         if (!String(e).includes("cancelled")) report(e);
+        await resync();
       } finally {
+        busy.current = false;
         setLoading(null);
       }
     },
-    [install],
+    [install, resync],
   );
 
   const openLog = useCallback(async () => {
@@ -118,6 +141,8 @@ export default function App() {
   }, [openPath]);
 
   const openDemo = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
     setLoading({ label: "Generating a 10 minute demo session", fraction: 0.5 });
     try {
       install(await backend.openDemo(600));
@@ -141,10 +166,12 @@ export default function App() {
       }));
     } catch (e) {
       report(e);
+      await resync();
     } finally {
+      busy.current = false;
       setLoading(null);
     }
-  }, [install]);
+  }, [install, resync]);
 
   const connect = useCallback(
     async (spec: LiveSpec, recordPath: string | null) => {
@@ -181,6 +208,7 @@ export default function App() {
     let stop = false;
     let lastRev = -1;
     let lastChannels = summary.channels.length;
+    let lastSummary = performance.now();
     const tick = async () => {
       if (stop) return;
       try {
@@ -188,8 +216,9 @@ export default function App() {
         setLiveStatus(p.status);
         if (p.revision !== lastRev) {
           lastRev = p.revision;
-          if (p.channel_count !== lastChannels) {
+          if (p.channel_count !== lastChannels || performance.now() - lastSummary > 2000) {
             lastChannels = p.channel_count;
+            lastSummary = performance.now();
             const s = await backend.summary();
             if (s) setSummary(s);
           }
@@ -256,6 +285,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      if (modalOpen.current || busy.current) return;
       const s = time.get();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
         e.preventDefault();
@@ -275,32 +305,55 @@ export default function App() {
         time.set({ cursor: c, playing: false });
       }
     };
+    // A focused button would also act on Space (on key up); the shortcut owns it.
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (modalOpen.current) return;
+      if (e.key === " " && (e.target as HTMLElement).tagName === "BUTTON") e.preventDefault();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+    };
   }, [openLog]);
 
   // Drop a log file onto the window to open it.
   useEffect(() => {
     if (!backend.native) return;
     let un: (() => void) | undefined;
+    let gone = false;
     import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
       getCurrentWebview()
         .onDragDropEvent((e) => {
           if (e.payload.type === "drop" && e.payload.paths.length) openPath(e.payload.paths[0]);
         })
-        .then((f) => (un = f)),
+        .then((f) => {
+          // Cleanup may already have run (React StrictMode mounts twice).
+          if (gone) f();
+          else un = f;
+        }),
     );
-    return () => un?.();
+    return () => {
+      gone = true;
+      un?.();
+    };
   }, [openPath]);
 
   // Tabs and series.
   const updateTab = (id: string, f: (t: GraphTab) => GraphTab) => setLayout((l) => ({ ...l, tabs: l.tabs.map((t) => (t.id === id ? f(t) : t)) }));
-  const addSeries = (tabId: string, channel: string, axis: Axis) =>
+  const addSeries = (tabId: string, channel: string, axis: Axis) => {
+    const kind = channelMap.get(channel)?.kind;
+    if (kind === "text" || kind === "event") {
+      setError(`${channel} holds messages, not numbers: see it in the Events tab.`);
+      return;
+    }
     updateTab(tabId, (t) =>
       t.series.some((s) => s.id === channel)
         ? { ...t, series: t.series.map((s) => (s.id === channel ? { ...s, axis } : s)) }
         : { ...t, series: [...t.series, { id: channel, axis, color: nextColor(t.series.map((s) => s.color)) }] },
     );
+  };
   const addTab = (type: ViewType = "line") => {
     const id = `g${++tabCounter}`;
     const def = VIEWS.find((v) => v.type === type)!;
@@ -428,7 +481,7 @@ export default function App() {
               )}
             </div>
             <div className="tabs-spacer" />
-            {activeTab && (activeTab.type ?? "line") === "line" && (
+            {summary && activeTab && active === activeTab.id && (activeTab.type ?? "line") === "line" && (
               <label className="tab-toggle" title="Min, max and mean over the visible window">
                 <input type="checkbox" checked={activeTab.stats} onChange={(e) => updateTab(activeTab.id, (t) => ({ ...t, stats: e.target.checked }))} />
                 Stats
@@ -442,6 +495,7 @@ export default function App() {
             </div>
           </nav>
           <div className="tab-body">
+            <ViewBoundary key={active}>
             {!summary && active !== "session" && active !== "events" ? (
               <Welcome onOpen={openLog} onConnect={() => setConnectOpen(true)} onDemo={openDemo} native={backend.native} />
             ) : active === "session" ? (
@@ -476,6 +530,7 @@ export default function App() {
                 onAxis={(id, axis) => addSeries(activeTab.id, id, axis)}
               />
             ) : null}
+            </ViewBoundary>
           </div>
           <Timeline live={live} />
         </section>
@@ -493,8 +548,8 @@ export default function App() {
               </span>
             )}
             {liveStatus?.recording && (
-              <span className="rec">
-                REC {liveStatus.recording.path.split(/[\\/]/).pop()} {formatBytes(liveStatus.recording.bytes)}
+              <span className={live ? "rec" : ""}>
+                {live ? "REC" : "Saved"} {liveStatus.recording.path.split(/[\\/]/).pop()} {formatBytes(liveStatus.recording.bytes)}
               </span>
             )}
           </>

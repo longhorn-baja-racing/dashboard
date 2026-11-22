@@ -16,10 +16,10 @@ export function isStrain(c: ChannelInfo): boolean {
 
 /** Blue for compression (negative), red for tension (positive). */
 function strainColor(v: number | null, range: number): string {
-  if (v === null) return "rgba(255,200,87,0.18)";
+  if (v === null) return "rgba(217,164,65,0.16)";
   const f = Math.max(-1, Math.min(1, v / range));
   const a = 0.12 + Math.abs(f) * 0.78;
-  return f >= 0 ? `rgba(255,107,125,${a})` : `rgba(92,184,255,${a})`;
+  return f >= 0 ? `rgba(217,102,90,${a})` : `rgba(91,143,209,${a})`;
 }
 
 function Spark({ w, range }: { w: Window | undefined; range: number }) {
@@ -90,10 +90,28 @@ export function StrainView(props: ViewProps) {
     return r && r.available ? r.value : null;
   };
   const name = (c: ChannelInfo) => labels[c.id] || c.name;
-  const rename = (c: ChannelInfo) => {
-    const n = window.prompt(`Label for ${c.id} (where it is mounted)`, labels[c.id] ?? "");
-    if (n !== null) onOptions({ ...options, labels: { ...labels, [c.id]: n.trim() } });
+  // window.prompt is unreliable in the desktop webview; edit labels inline.
+  const [editing, setEditing] = useState<string | null>(null);
+  const rename = (c: ChannelInfo) => setEditing(c.id);
+  const saveLabel = (id: string, text: string) => {
+    setEditing(null);
+    onOptions({ ...options, labels: { ...labels, [id]: text.trim() } });
   };
+  const labelEditor = (c: ChannelInfo) => (
+    <input
+      className="label-edit"
+      autoFocus
+      defaultValue={labels[c.id] ?? ""}
+      placeholder={c.name}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onBlur={(e) => saveLabel(c.id, e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") setEditing(null);
+      }}
+    />
+  );
 
   if (sensors.length === 0) {
     return <div className="panel-empty">No strain channels in this session (looked for unit microstrain or STRESS_n / STRAIN_n names).</div>;
@@ -135,7 +153,7 @@ export function StrainView(props: ViewProps) {
             const r = readouts.get(c.id);
             return (
               <div key={c.id} className="strain-tile" style={{ background: strainColor(v, range) }} onDoubleClick={() => rename(c)} title={`${c.id}\nDouble-click to label where it is mounted.`}>
-                <div className="strain-name">{name(c)}</div>
+                <div className="strain-name">{editing === c.id ? labelEditor(c) : name(c)}</div>
                 <div className="strain-value">{r && r.t_us !== null && !r.available ? (r.label ?? "n/a") : formatValue(v)}</div>
                 <Spark w={w} range={range} />
                 <div className="strain-peak">peak {formatValue(peak)}</div>
@@ -144,7 +162,15 @@ export function StrainView(props: ViewProps) {
           })}
         </div>
       ) : (
-        <CarPlacement sensors={sensors} positions={positions} value={value} range={range} name={name} onMove={(id, p) => onOptions({ ...options, positions: { ...positions, [id]: p } })} onRename={rename} />
+        <CarPlacement
+          sensors={sensors}
+          positions={positions}
+          value={value}
+          range={range}
+          name={(c) => (editing === c.id ? labelEditor(c) : name(c))}
+          onMove={(id, p) => onOptions({ ...options, positions: { ...positions, [id]: p } })}
+          onRename={rename}
+        />
       )}
     </div>
   );
@@ -163,7 +189,7 @@ function CarPlacement({
   positions: Record<string, [number, number]>;
   value: (id: string) => number | null;
   range: number;
-  name: (c: ChannelInfo) => string;
+  name: (c: ChannelInfo) => React.ReactNode;
   onMove: (id: string, p: [number, number]) => void;
   onRename: (c: ChannelInfo) => void;
 }) {
@@ -179,8 +205,12 @@ function CarPlacement({
       Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height)),
     ];
     let last = at(e);
-    setDrag({ id, p: last });
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let moved = false;
     const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+      moved = true;
       last = at(ev);
       setDrag({ id, p: last });
     };
@@ -188,7 +218,7 @@ function CarPlacement({
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       setDrag(null);
-      onMove(id, last);
+      if (moved) onMove(id, last);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);

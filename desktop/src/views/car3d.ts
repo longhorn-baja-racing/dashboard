@@ -448,6 +448,9 @@ export class CarScene {
     });
     (this.scene.background as THREE.Texture | null)?.dispose();
     this.renderer.dispose();
+    // Free the GL context now rather than at garbage collection; browsers
+    // cap how many can be alive at once.
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 }

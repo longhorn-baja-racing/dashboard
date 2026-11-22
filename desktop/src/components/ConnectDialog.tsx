@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { backend, type Defaults, type LiveSpec, type PortInfo, type RemoteLog } from "../backend";
 import { formatBytes } from "../lib/format";
 
@@ -30,6 +30,15 @@ export function ConnectDialog({ onClose, onConnect, onOpenLog }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [logs, setLogs] = useState<RemoteLog[] | null>(null);
   const [download, setDownload] = useState<{ name: string; bytes: number; size: number } | null>(null);
+  // Closing the dialog abandons a pending "download and open".
+  const closed = useRef(false);
+  useEffect(() => {
+    // StrictMode runs cleanup once at mount in dev; set it again here.
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
 
   const refreshPorts = async () => {
     const p = await backend.listPorts();
@@ -72,7 +81,7 @@ export function ConnectDialog({ onClose, onConnect, onOpenLog }: Props) {
         spec = { kind: "demo" };
     }
     let recordPath: string | null = null;
-    if (record) {
+    if (record && tab !== "demo") {
       recordPath = await backend.pickSavePath(`live-${stamp()}.lbrlog`, "lbrlog");
       if (!recordPath) return;
     }
@@ -107,7 +116,8 @@ export function ConnectDialog({ onClose, onConnect, onOpenLog }: Props) {
     setError(null);
     setDownload({ name: log.name, bytes: 0, size: log.size });
     try {
-      await backend.centralDownload(host, log.name, dest, (bytes) => setDownload({ name: log.name, bytes, size: log.size }));
+      await backend.centralDownload(host, log.name, dest, (bytes) => !closed.current && setDownload({ name: log.name, bytes, size: log.size }));
+      if (closed.current) return;
       setDownload(null);
       onClose();
       onOpenLog(dest);

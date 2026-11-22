@@ -71,7 +71,10 @@ export function CarView(props: ViewProps) {
     for (const c of CORNERS) {
       corners[c] = { travel: v(`travel_${c}`), art: v(`art_${c}`), ax: v(`ax_${c}`), ay: v(`ay_${c}`), az: v(`az_${c}`), temp: v(`temp_${c}`) };
     }
-    sc.current?.pose({ roll: v("roll"), pitch: v("pitch"), yaw: v("yaw"), steer: v("steer"), bodyAccel: [v("ax"), v("ay")], corners });
+    // The yaw slot may hold GPS_COURSE, a compass heading that grows clockwise.
+    const yawRaw = v("yaw");
+    const yaw = yawRaw !== null && /GPS_COURSE$/.test(slots.yaw ?? "") ? -yawRaw : yawRaw;
+    sc.current?.pose({ roll: v("roll"), pitch: v("pitch"), yaw, steer: v("steer"), bodyAccel: [v("ax"), v("ay")], corners });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readouts, slots]);
 

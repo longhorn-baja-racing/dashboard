@@ -27,6 +27,7 @@ interface Track {
 }
 
 function speedColor(f: number): string {
+  if (!Number.isFinite(f)) return theme.faint;
   // Blue (slow) -> green -> yellow -> red (fast).
   const stops = [
     [79, 179, 255],
@@ -46,6 +47,16 @@ export function GpsView(props: ViewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [track, setTrack] = useState<Track | null>(null);
   const [cam, setCam] = useState({ cx: 0, cy: 0, ppm: 2 });
+  const [, setSize] = useState(0);
+
+  // Redraw when the canvas changes size (window resize, slot panel toggled).
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const ro = new ResizeObserver(() => setSize((n) => n + 1));
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, []);
   const fitted = useRef(false);
   const full = useStore(time, (s) => s.full);
   const viewWin = useStore(time, (s) => s.view);
@@ -94,12 +105,17 @@ export function GpsView(props: ViewProps) {
         let k = 0;
         for (let i = 0; i < n; i++) {
           while (k + 1 < ws2.t.length && ws2.t[k + 1] <= wl.t[i]) k++;
-          sp[i] = ws2.v[k];
+          sp[i] = ws2.t.length ? ws2.v[k] : NaN;
         }
       }
       setTrack({ t: wl.t.slice(0, n), x, y, speed: sp, lat0, lon0, scale });
     });
   }, [slots, full, revision, channelMap]);
+
+  // A new session gets fitted again.
+  useEffect(() => {
+    fitted.current = false;
+  }, [full?.[0]]);
 
   // Fit the track once it first appears.
   useEffect(() => {

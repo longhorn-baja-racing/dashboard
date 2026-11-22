@@ -34,7 +34,18 @@ type YData = (number | null | undefined)[];
 
 /** Align windows on one x array (seconds since `origin`). A series' own NaN
  *  samples become null (a gap); x values it lacks become undefined (spanned). */
-function align(wins: Window[], origin: number): [number[], ...YData[]] {
+function sortedWindow(w: Window): Window {
+  for (let i = 1; i < w.t.length; i++) {
+    if (w.t[i] < w.t[i - 1]) {
+      const idx = Array.from(w.t, (_, k) => k).sort((a, b) => w.t[a] - w.t[b]);
+      return { t: Float64Array.from(idx, (k) => w.t[k]), v: Float64Array.from(idx, (k) => w.v[k]), decimated: w.decimated };
+    }
+  }
+  return w;
+}
+
+function align(input: Window[], origin: number): [number[], ...YData[]] {
+  const wins = input.map(sortedWindow);
   let total = 0;
   for (const w of wins) total += w.t.length;
   const all = new Float64Array(total);

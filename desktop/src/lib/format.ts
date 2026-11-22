@@ -1,7 +1,8 @@
 /** `m:ss.mmm` (or `h:mm:ss.mmm`) of a microsecond offset. */
 export function formatClock(us: number, decimals = 3): string {
   const neg = us < 0;
-  let s = Math.abs(us) / 1e6;
+  const unit = 10 ** decimals;
+  let s = Math.round((Math.abs(us) / 1e6) * unit) / unit;
   const h = Math.floor(s / 3600);
   s -= h * 3600;
   const m = Math.floor(s / 60);
