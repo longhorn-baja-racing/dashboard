@@ -168,7 +168,7 @@ fn csv_export_refuses_wrong_catalog() {
 fn session_store_from_log() {
     let data = read(V, "session.lbr");
     let s = lbr_core::load_log(&data, None, |_| {}, &AtomicBool::new(false)).unwrap();
-    assert_eq!(s.catalog.catalog_hash, 2463738625);
+    assert_eq!(s.catalog.catalog_hash, 468355421);
     assert_eq!(s.catalog.protocol_version, 6);
     assert!(s.integrity.catalog_checked);
     assert_eq!(s.integrity.truncated_tail, 9);

@@ -371,11 +371,6 @@ impl Synth {
                 let ground = (v.speed + side * v.yaw_rate * HALF_TRACK_M).max(0.0);
                 ground * 60.0 / (std::f64::consts::TAU * WHEEL_RADIUS_M)
             }
-            s if s.starts_with("SHOCK_POS_") => {
-                // Fictional linear potentiometer: the corner's travel, meters.
-                let i = ["FL", "FR", "BL", "BR"].iter().position(|c| s.ends_with(c)).unwrap_or(0);
-                v.travel[i] / 1000.0 + n * 0.0002
-            }
             s if s.starts_with("CHASSIS_QUAT_") => {
                 // Sensor frame to world (X forward, Y left, Z up): yaw, then
                 // pitch, then roll (right side down +, nose down +, left +).

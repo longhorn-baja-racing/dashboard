@@ -64,9 +64,10 @@ All of this data is fictional.
   - *3D car*: the car drives over an estimated terrain (see below), with
     body roll and pitch, steering, an acceleration vector and vertical load
     arrow at every hub, hub articulation, brake temperature on the discs,
-    pedals and a g-g plot. Camera presets follow the car. Suspension travel
-    comes from each corner's shock position sensor (`SHOCK_POS_*`, meters,
-    shown in mm).
+    pedals and a g-g plot. Camera presets follow the car. The current car
+    has no shock travel sensors; a log that has one per corner (older
+    catalogs' `SHOCK_POS_*`, meters, shown in mm) drives the suspension
+    travel.
   - *Strain*: every strain channel (unit microstrain or a `STRESS_n` /
     `STRAIN_n` name) as a color-scaled grid with sparklines, or placed on a
     top view of the car where each sensor is mounted. Any number of sensors

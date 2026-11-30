@@ -56,7 +56,7 @@ onto generic signals is `src/lbr_dashboard/importers/lbrlog_source.py`.
 ### Signal catalog
 
 The dashboard ships the catalog of the firmware it was tested with
-(`catalog_hash` 2463738625, protocol version 6). A log names its catalog in its SESSION record. If
+(`catalog_hash` 468355421, protocol version 6). A log names its catalog in its SESSION record. If
 the log was written by firmware with a different catalog, put that firmware's
 `catalog.json` (from `dev/tests/fixtures/` or the build) next to the log file
 and open it again; a catalog whose content does not match its own hash is

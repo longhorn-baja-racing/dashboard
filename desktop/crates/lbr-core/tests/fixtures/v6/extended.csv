@@ -3,7 +3,7 @@ t_s,kind,node,name,value,unit,status,synced,seq
 1.500000,session,central,format_version,1,,,,
 1.500000,session,central,protocol_version,6,,,,
 1.500000,session,central,fw_version,512,,,,
-1.500000,session,central,catalog_hash,2463738625,,,,
+1.500000,session,central,catalog_hash,468355421,,,,
 1.500000,session,central,config_crc,701149490,,,,
 1.500000,session,central,reset_reason,5,,,,
 1.500000,session,central,boot_count,42,,,,

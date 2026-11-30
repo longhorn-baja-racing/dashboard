@@ -8,8 +8,10 @@ use serde::Deserialize;
 
 use crate::Error;
 
-/// Catalogs bundled with the app, one per firmware catalog hash.
+/// Catalogs bundled with the app, one per firmware catalog hash, newest first
+/// (within a protocol version the first one is the current firmware's).
 const BUNDLED: &[&str] = &[
+    include_str!("../catalogs/catalog-468355421.json"),
     include_str!("../catalogs/catalog-2463738625.json"),
     include_str!("../catalogs/catalog-1222068407.json"),
     include_str!("../catalogs/catalog-580578432.json"),
@@ -261,10 +263,12 @@ impl Catalog {
             .collect()
     }
 
-    /// The newest bundled catalog (the current firmware's).
+    /// The newest bundled catalog (the current firmware's): the highest
+    /// protocol version, and of those the one listed first.
     pub fn latest() -> Catalog {
         Self::bundled()
             .into_iter()
+            .rev()
             .max_by_key(|c| c.protocol_version)
             .expect("at least one bundled catalog")
     }

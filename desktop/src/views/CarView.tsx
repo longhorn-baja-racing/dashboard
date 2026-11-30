@@ -1,6 +1,6 @@
 // 3D car: body attitude, steering, per-wheel acceleration vectors, hub
-// articulation, suspension travel (from each corner's shock position
-// sensor, when assigned) and brake temperature, all at the replay/hover time.
+// articulation, suspension travel (from a shock position sensor per corner,
+// when a log has one; the 2027 car has none) and brake temperature, all at the replay/hover time.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { displayUnit, formatValue } from "../lib/format";
@@ -26,7 +26,7 @@ export const CAR_SLOTS: SlotDef[] = [
     const lc = c.toLowerCase();
     const g = `${c} corner`;
     return [
-      { key: `travel_${c}`, label: "Travel", group: g, match: [new RegExp(`(TRAVEL|SHOCK|SUSP|DAMPER)[^/]*${c}`, "i"), new RegExp(`${c}[^/]*(TRAVEL|SHOCK|SUSP|DAMPER)`, "i")], hint: "Suspension travel, compression positive: the corner's shock position (SHOCK_POS), shown in mm. A signal in meters is converted." },
+      { key: `travel_${c}`, label: "Travel", group: g, match: [new RegExp(`(TRAVEL|SHOCK|SUSP|DAMPER)[^/]*${c}`, "i"), new RegExp(`${c}[^/]*(TRAVEL|SHOCK|SUSP|DAMPER)`, "i")], hint: "Suspension travel, compression positive, shown in mm (a signal in meters is converted). The 2027 car has no travel sensor; older logs have SHOCK_POS." },
       { key: `art_${c}`, label: "Articulation", group: g, match: [new RegExp(`^derived/corner_${lc}/roll_rel$`)], hint: "Hub roll relative to the chassis (estimate from the IMUs)" },
       { key: `ax_${c}`, label: "Hub accel X", group: g, match: [new RegExp(`/IMU_${c}_ACCEL_X$`)] },
       { key: `ay_${c}`, label: "Hub accel Y", group: g, match: [new RegExp(`/IMU_${c}_ACCEL_Y$`)] },

@@ -5,22 +5,23 @@ dashboard reads exactly what the firmware writes and what its reference
 decoder (`dev/tools/lbr_decode.py`) says about it.
 
 - Source: `longhorn-baja-racing/firmware`, `dev/tests/fixtures/`
-- Commit: `2829d1728f7b674060497df8a9f8bb786fb43303` (branch `esp32-development`,
-  "Protocol v6: the 2027 electronics layout"), protocol version 6 (the "2027
-  layout": the chassis IMU and orientation on the Central, wheel speed, shock
-  position and brake temperature on each corner hub, fuel flow on the
+- Commit: `012c0acb42caa7f701f2efc59d79822832490d0c` (branch `esp32-development`,
+  "Drop the wheel hub shock pots"), which retired the wheel hubs' shock
+  position signals, protocol version 6
+  (the "2027 layout": the chassis IMU and orientation on the Central, wheel
+  speed and brake temperature on each corner hub, fuel flow on the
   powertrain node, CAN at 1 Mbit/s)
 - Format: protocol version 6, `.lbrlog` log format version 1 and lbr-csv
   version 1 (firmware `docs/protocol.md`, "Log format" and "CSV export")
 
 | File | What it is | sha256 |
 | --- | --- | --- |
-| `session.lbr.hex` | golden session log (`.lbrlog` format), as hex | `1a4a50fdf71b0e05789da53cb229094ce2ccf93b0863b629182c973120702aeb` |
-| `session.json` | the firmware's expected decode of `session.lbr`, record by record | `63253bd31a6b26cbe1aa31e6569320b43ad93044373fcd2a0030fd7072498b4e` |
-| `session.csv` | the reference decoder's lbr-csv export of `session.lbr` | `4eda00e840c3ce4b98b0920ed10b426a3acd03ca31b8e437fe619a635e0e4388` |
-| `can_capture.bin.hex` | 32 raw CAN frame records (22 bytes each), as hex | `68a57fac8c7ea56998098ccfd1b0d1fd4888aca3cd6a166627faa5aeb196b9b3` |
-| `can_capture.json` | the firmware's expected decode of `can_capture.bin` | `a2eb8a1f3600764f9190932115d1cb569d46392d71b382f3ca14156297e60adb` |
-| `catalog.json` | the signal catalog these were written with (hash 2463738625) | `0499c98545b65a46cb91abc0c843609be3563aa2ad49a0c27e04408508e434b7` |
+| `session.lbr.hex` | golden session log (`.lbrlog` format), as hex | `7c635d5464c7605e29f130c3edadff18edc71b9ab71cb8e93fb971f0e5919c08` |
+| `session.json` | the firmware's expected decode of `session.lbr`, record by record | `cbb8db298a6bc49150cbe76941b363c952dfec93c69c196ab4ee938290e60f08` |
+| `session.csv` | the reference decoder's lbr-csv export of `session.lbr` | `615148d13d5d0a4331a4e5febcb1332cd9a285a0c642f3853d9477c0e22f6aac` |
+| `can_capture.bin.hex` | 32 raw CAN frame records (22 bytes each), as hex | `0502974fd08e56eeb4fd9c7d7a0d5881b8d964499f8d9ad6d2c9da8c4db95e88` |
+| `can_capture.json` | the firmware's expected decode of `can_capture.bin` | `c457f243a57e8bae710220c96974307875cb0d820326f3f915530cb7da76cffe` |
+| `catalog.json` | the signal catalog these were written with (hash 468355421) | `459642049f7d0bfa3ed5be26fb25cb2801d080f852d412107c40054d81cf247f` |
 | `stream_usb.bin.hex` | a captured USB live stream: boot ROM text, then two COBS-framed transport packets, as hex | `ffccd937c65006dd22863f256228f17bde595ad0528ed7d2cf2b7adb25bb5473` |
 | `stream_usb.json` | the firmware's expected decode of `stream_usb.bin` (packets and `bad_frames`) | `cdbb22ae9521e4fd8f3cbff4929e9432f566aafbc84ce818f938be0907afdafb` |
 

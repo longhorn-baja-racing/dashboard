@@ -54,7 +54,7 @@ def read(path: Path):
 
 def test_fixture_is_the_pinned_firmware_file() -> None:
     digest = hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
-    assert digest == "4eda00e840c3ce4b98b0920ed10b426a3acd03ca31b8e437fe619a635e0e4388"
+    assert digest == "615148d13d5d0a4331a4e5febcb1332cd9a285a0c642f3853d9477c0e22f6aac"
 
 
 def test_fixture_session_metadata() -> None:
@@ -66,7 +66,7 @@ def test_fixture_session_metadata() -> None:
         "format_version": "1",
         "protocol_version": "6",
         "fw_version": "512",
-        "catalog_hash": "2463738625",
+        "catalog_hash": "468355421",
         "config_crc": "701149490",
         "reset_reason": "5",
         "boot_count": "42",

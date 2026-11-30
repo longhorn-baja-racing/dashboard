@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "lbr"
 #: Binary fixtures are stored as hex text (see tests/fixtures/lbr/README.md).
 GOLDEN_BYTES = bytes.fromhex((FIXTURES / "session.lbr.hex").read_text())
-CATALOG_HASH = 2463738625
+CATALOG_HASH = 468355421
 #: Offsets of the records in session.lbr, from session.json.
 OFFSETS = [r["offset"] for r in json.loads((FIXTURES / "session.json").read_text())["records"]]
 END_OF_RECORDS = 689  # session.json: END at 667, 22 bytes; 9 truncated bytes follow
@@ -192,10 +192,10 @@ def golden_file(tmp_path: Path) -> Path:
 
 def test_golden_fixture_is_the_pinned_firmware_file() -> None:
     digest = hashlib.sha256(GOLDEN_BYTES).hexdigest()
-    assert digest == "1a4a50fdf71b0e05789da53cb229094ce2ccf93b0863b629182c973120702aeb"
+    assert digest == "7c635d5464c7605e29f130c3edadff18edc71b9ab71cb8e93fb971f0e5919c08"
     capture = bytes.fromhex((FIXTURES / "can_capture.bin.hex").read_text())
     assert hashlib.sha256(capture).hexdigest() == (
-        "68a57fac8c7ea56998098ccfd1b0d1fd4888aca3cd6a166627faa5aeb196b9b3"
+        "0502974fd08e56eeb4fd9c7d7a0d5881b8d964499f8d9ad6d2c9da8c4db95e88"
     )
 
 
