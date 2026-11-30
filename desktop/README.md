@@ -65,13 +65,14 @@ All of this data is fictional.
     body roll and pitch, steering, an acceleration vector and vertical load
     arrow at every hub, hub articulation, brake temperature on the discs,
     pedals and a g-g plot. Camera presets follow the car. Suspension travel
-    slots are empty until the car has a travel sensor.
+    comes from each corner's shock position sensor (`SHOCK_POS_*`, meters,
+    shown in mm).
   - *Strain*: every strain channel (unit microstrain or a `STRESS_n` /
     `STRAIN_n` name) as a color-scaled grid with sparklines, or placed on a
     top view of the car where each sensor is mounted. Any number of sensors
     works. Double-click a sensor to label it.
-  - *Gauges*: engine and CVT RPM, speed, pedals, steering, CVT ratio, fuel,
-    temperatures and batteries.
+  - *Gauges*: engine and CVT RPM, speed, pedals, steering, CVT ratio, fuel
+    flow, temperatures, wheel speeds and the cockpit battery.
   - *GPS trace*: the path driven, in meters from the first fix, colored by
     speed, with the car at the replay time. There is no map.
 - **Events** lists firmware log lines, events and faults; click one to jump
@@ -85,14 +86,17 @@ All of this data is fictional.
 `derived/...` channels are computed when a session loads (and as live data
 arrives). All of them are estimates:
 
-- Roll, pitch and yaw of the chassis and of every wheel hub from its IMU: a
-  complementary filter of the gyro and a low-passed accelerometer. The
-  chassis accelerometer has the car's own acceleration (from the speed and
-  yaw rate) removed first, so corners do not read as body roll. Each hub's
-  roll and pitch relative to the chassis approximate suspension
-  articulation. Yaw is integrated gyro and drifts.
+- Roll, pitch and yaw of the chassis: from the chassis IMU's orientation
+  quaternion (`CHASSIS_QUAT_*`, the IMU's own sensor fusion) when the log
+  has it. Older logs, and every wheel hub, use the IMU instead: a
+  complementary filter of the gyro and a low-passed accelerometer. There
+  the chassis accelerometer has the car's own acceleration (from the speed
+  and yaw rate) removed first, so corners do not read as body roll, and yaw
+  is integrated gyro and drifts. Each hub's roll and pitch relative to the
+  chassis approximate suspension articulation.
 - `derived/terrain/*`, the ground the 3D view draws: the path from speed
-  integrated along the yaw, elevation from the low-passed chassis pitch
+  (GPS, the car logic's speed, or else a front wheel speed with an assumed
+  0.29 m tire radius) integrated along the yaw, elevation from the low-passed chassis pitch
   (leaking back over 20 s, so only local relief remains), and the bump
   height under each front wheel from its hub accelerometer. It is good over
   the tens of meters the view shows, not as a map.
@@ -117,14 +121,15 @@ desktop/
 `crates/lbr-core` follows the firmware's reference decoder
 (`dev/tools/lbr_decode.py`) record for record. `cargo test -p lbr-core` checks
 it against the firmware's golden fixtures (copied in
-`crates/lbr-core/tests/fixtures/v5/`, protocol 5): samples, health records,
+`crates/lbr-core/tests/fixtures/v6/`, protocol 6): samples, health records,
 the CAN capture, the session log, the USB stream and the CSV export all match
 the firmware's expected output exactly. `extended.lbr` adds car logic outputs,
 TICK records, unknown and malformed records, garbage and every special CAN
 frame; its expected output comes from the reference decoder
-(`tools/make_extended_fixture.py`). Logs written with the protocol 4 catalog
-are read too; a log with an unknown catalog needs that firmware's
-`catalog.json` next to it.
+(`tools/make_extended_fixture.py`). Logs written with the protocol 4 and 5
+catalogs are read too (the protocol 5 fixtures stay in `fixtures/v5/` to check
+it); a log with an unknown catalog needs that firmware's `catalog.json` next
+to it.
 
 On a development laptop a 20 minute log (64 MB, 5.5 million samples) loads in
 about one second and takes about 100 MB of memory.

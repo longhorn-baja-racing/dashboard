@@ -1,23 +1,23 @@
 """Firmware signal catalog bundled with the dashboard (generated, do not edit).
 
 Byte-for-byte copy of the firmware's ``dev/tests/fixtures/catalog.json``
-(protocol version 4, log format version 1). ``tests/fixtures/lbr/README.md``
+(protocol version 6, log format version 1). ``tests/fixtures/lbr/README.md``
 says where it came from and how to update it; a test keeps the two equal.
 """
 
 # ruff: noqa: E501
 
 CATALOG_JSON = r"""{
-  "protocol_version": 4,
+  "protocol_version": 6,
   "log_format_version": 1,
-  "catalog_hash": 580578432,
+  "catalog_hash": 2463738625,
   "signals": [
     {"id": 256, "name": "BRAKE_PEDAL", "type": "f32", "unit": "%", "desc": "Brake pedal compression"},
     {"id": 257, "name": "GAS_PEDAL", "type": "f32", "unit": "%", "desc": "Gas pedal compression"},
     {"id": 258, "name": "STEERING_ANGLE", "type": "f32", "unit": "deg", "desc": "Steering angle"},
     {"id": 512, "name": "ENGINE_RPM", "type": "f32", "unit": "rpm", "desc": "Engine speed"},
     {"id": 513, "name": "CVT_RPM", "type": "f32", "unit": "rpm", "desc": "CVT speed"},
-    {"id": 514, "name": "FUEL_LEVEL", "type": "f32", "unit": "%", "desc": "Fuel level, percent of usable tank"},
+    {"id": 515, "name": "FUEL_FLOW", "type": "f32", "unit": "mL/min", "desc": "Fuel flow to the carburetor"},
     {"id": 768, "name": "IMU_FL_ACCEL_X", "type": "f32", "unit": "m/s^2", "desc": "FL suspension IMU acceleration, sensor X"},
     {"id": 769, "name": "IMU_FL_ACCEL_Y", "type": "f32", "unit": "m/s^2", "desc": "FL suspension IMU acceleration, sensor Y"},
     {"id": 770, "name": "IMU_FL_ACCEL_Z", "type": "f32", "unit": "m/s^2", "desc": "FL suspension IMU acceleration, sensor Z"},
@@ -48,10 +48,18 @@ CATALOG_JSON = r"""{
     {"id": 795, "name": "IMU_CH_GYRO_X", "type": "f32", "unit": "rad/s", "desc": "Chassis IMU angular rate, sensor X"},
     {"id": 796, "name": "IMU_CH_GYRO_Y", "type": "f32", "unit": "rad/s", "desc": "Chassis IMU angular rate, sensor Y"},
     {"id": 797, "name": "IMU_CH_GYRO_Z", "type": "f32", "unit": "rad/s", "desc": "Chassis IMU angular rate, sensor Z"},
-    {"id": 800, "name": "CORNER_FL_BATTERY", "type": "f32", "unit": "%", "desc": "FL wheel hub battery level"},
-    {"id": 801, "name": "CORNER_FR_BATTERY", "type": "f32", "unit": "%", "desc": "FR wheel hub battery level"},
-    {"id": 802, "name": "CORNER_BL_BATTERY", "type": "f32", "unit": "%", "desc": "BL wheel hub battery level"},
-    {"id": 803, "name": "CORNER_BR_BATTERY", "type": "f32", "unit": "%", "desc": "BR wheel hub battery level"},
+    {"id": 804, "name": "CHASSIS_QUAT_W", "type": "f32", "unit": "", "desc": "Chassis orientation quaternion, w"},
+    {"id": 805, "name": "CHASSIS_QUAT_X", "type": "f32", "unit": "", "desc": "Chassis orientation quaternion, x"},
+    {"id": 806, "name": "CHASSIS_QUAT_Y", "type": "f32", "unit": "", "desc": "Chassis orientation quaternion, y"},
+    {"id": 807, "name": "CHASSIS_QUAT_Z", "type": "f32", "unit": "", "desc": "Chassis orientation quaternion, z"},
+    {"id": 816, "name": "WHEEL_SPEED_FL", "type": "f32", "unit": "rpm", "desc": "FL wheel speed"},
+    {"id": 817, "name": "SHOCK_POS_FL", "type": "f32", "unit": "m", "desc": "FL shock position (linear potentiometer)"},
+    {"id": 818, "name": "WHEEL_SPEED_FR", "type": "f32", "unit": "rpm", "desc": "FR wheel speed"},
+    {"id": 819, "name": "SHOCK_POS_FR", "type": "f32", "unit": "m", "desc": "FR shock position (linear potentiometer)"},
+    {"id": 820, "name": "WHEEL_SPEED_BL", "type": "f32", "unit": "rpm", "desc": "BL wheel speed"},
+    {"id": 821, "name": "SHOCK_POS_BL", "type": "f32", "unit": "m", "desc": "BL shock position (linear potentiometer)"},
+    {"id": 822, "name": "WHEEL_SPEED_BR", "type": "f32", "unit": "rpm", "desc": "BR wheel speed"},
+    {"id": 823, "name": "SHOCK_POS_BR", "type": "f32", "unit": "m", "desc": "BR shock position (linear potentiometer)"},
     {"id": 1024, "name": "STRESS_1", "type": "f32", "unit": "ue", "desc": "Stress sensor 1"},
     {"id": 1025, "name": "STRESS_2", "type": "f32", "unit": "ue", "desc": "Stress sensor 2"},
     {"id": 1026, "name": "STRESS_3", "type": "f32", "unit": "ue", "desc": "Stress sensor 3"},
@@ -82,7 +90,7 @@ CATALOG_JSON = r"""{
   "frames": [
     {"id": 256, "name": "DRIVER_INPUTS", "sender": 3, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 256, "name": "BRAKE_PEDAL", "offset": 0, "enc": "i16", "scale": 0.00999999978}, {"signal": 257, "name": "GAS_PEDAL", "offset": 2, "enc": "i16", "scale": 0.00999999978}, {"signal": 258, "name": "STEERING_ANGLE", "offset": 4, "enc": "i16", "scale": 0.100000001}]},
     {"id": 512, "name": "POWERTRAIN_SPEEDS", "sender": 2, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 512, "name": "ENGINE_RPM", "offset": 0, "enc": "u16", "scale": 1}, {"signal": 513, "name": "CVT_RPM", "offset": 2, "enc": "u16", "scale": 1}]},
-    {"id": 513, "name": "FUEL_LEVEL", "sender": 2, "rate_hz": 1, "dlc": 2, "counter_offset": null, "fields": [{"signal": 514, "name": "FUEL_LEVEL", "offset": 0, "enc": "i16", "scale": 0.100000001}]},
+    {"id": 514, "name": "FUEL_FLOW", "sender": 2, "rate_hz": 10, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 515, "name": "FUEL_FLOW", "offset": 0, "enc": "u16", "scale": 0.00999999978}]},
     {"id": 768, "name": "IMU_FL_ACCEL", "sender": 7, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 768, "name": "IMU_FL_ACCEL_X", "offset": 0, "enc": "i16", "scale": 0.00999999978}, {"signal": 769, "name": "IMU_FL_ACCEL_Y", "offset": 2, "enc": "i16", "scale": 0.00999999978}, {"signal": 770, "name": "IMU_FL_ACCEL_Z", "offset": 4, "enc": "i16", "scale": 0.00999999978}]},
     {"id": 769, "name": "IMU_FL_GYRO", "sender": 7, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 771, "name": "IMU_FL_GYRO_X", "offset": 0, "enc": "i16", "scale": 0.00100000005}, {"signal": 772, "name": "IMU_FL_GYRO_Y", "offset": 2, "enc": "i16", "scale": 0.00100000005}, {"signal": 773, "name": "IMU_FL_GYRO_Z", "offset": 4, "enc": "i16", "scale": 0.00100000005}]},
     {"id": 770, "name": "IMU_FR_ACCEL", "sender": 8, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 774, "name": "IMU_FR_ACCEL_X", "offset": 0, "enc": "i16", "scale": 0.00999999978}, {"signal": 775, "name": "IMU_FR_ACCEL_Y", "offset": 2, "enc": "i16", "scale": 0.00999999978}, {"signal": 776, "name": "IMU_FR_ACCEL_Z", "offset": 4, "enc": "i16", "scale": 0.00999999978}]},
@@ -91,31 +99,34 @@ CATALOG_JSON = r"""{
     {"id": 773, "name": "IMU_BL_GYRO", "sender": 9, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 783, "name": "IMU_BL_GYRO_X", "offset": 0, "enc": "i16", "scale": 0.00100000005}, {"signal": 784, "name": "IMU_BL_GYRO_Y", "offset": 2, "enc": "i16", "scale": 0.00100000005}, {"signal": 785, "name": "IMU_BL_GYRO_Z", "offset": 4, "enc": "i16", "scale": 0.00100000005}]},
     {"id": 774, "name": "IMU_BR_ACCEL", "sender": 10, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 786, "name": "IMU_BR_ACCEL_X", "offset": 0, "enc": "i16", "scale": 0.00999999978}, {"signal": 787, "name": "IMU_BR_ACCEL_Y", "offset": 2, "enc": "i16", "scale": 0.00999999978}, {"signal": 788, "name": "IMU_BR_ACCEL_Z", "offset": 4, "enc": "i16", "scale": 0.00999999978}]},
     {"id": 775, "name": "IMU_BR_GYRO", "sender": 10, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 789, "name": "IMU_BR_GYRO_X", "offset": 0, "enc": "i16", "scale": 0.00100000005}, {"signal": 790, "name": "IMU_BR_GYRO_Y", "offset": 2, "enc": "i16", "scale": 0.00100000005}, {"signal": 791, "name": "IMU_BR_GYRO_Z", "offset": 4, "enc": "i16", "scale": 0.00100000005}]},
-    {"id": 776, "name": "IMU_CH_ACCEL", "sender": 1, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 792, "name": "IMU_CH_ACCEL_X", "offset": 0, "enc": "i16", "scale": 0.00999999978}, {"signal": 793, "name": "IMU_CH_ACCEL_Y", "offset": 2, "enc": "i16", "scale": 0.00999999978}, {"signal": 794, "name": "IMU_CH_ACCEL_Z", "offset": 4, "enc": "i16", "scale": 0.00999999978}]},
-    {"id": 777, "name": "IMU_CH_GYRO", "sender": 1, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 795, "name": "IMU_CH_GYRO_X", "offset": 0, "enc": "i16", "scale": 0.00100000005}, {"signal": 796, "name": "IMU_CH_GYRO_Y", "offset": 2, "enc": "i16", "scale": 0.00100000005}, {"signal": 797, "name": "IMU_CH_GYRO_Z", "offset": 4, "enc": "i16", "scale": 0.00100000005}]},
-    {"id": 778, "name": "CORNER_FL_BATTERY", "sender": 7, "rate_hz": 1, "dlc": 1, "counter_offset": null, "fields": [{"signal": 800, "name": "CORNER_FL_BATTERY", "offset": 0, "enc": "u8", "scale": 1}]},
-    {"id": 779, "name": "CORNER_FR_BATTERY", "sender": 8, "rate_hz": 1, "dlc": 1, "counter_offset": null, "fields": [{"signal": 801, "name": "CORNER_FR_BATTERY", "offset": 0, "enc": "u8", "scale": 1}]},
-    {"id": 780, "name": "CORNER_BL_BATTERY", "sender": 9, "rate_hz": 1, "dlc": 1, "counter_offset": null, "fields": [{"signal": 802, "name": "CORNER_BL_BATTERY", "offset": 0, "enc": "u8", "scale": 1}]},
-    {"id": 781, "name": "CORNER_BR_BATTERY", "sender": 10, "rate_hz": 1, "dlc": 1, "counter_offset": null, "fields": [{"signal": 803, "name": "CORNER_BR_BATTERY", "offset": 0, "enc": "u8", "scale": 1}]},
-    {"id": 1024, "name": "STRESS_1_4", "sender": 5, "rate_hz": 100, "dlc": 8, "counter_offset": null, "fields": [{"signal": 1024, "name": "STRESS_1", "offset": 0, "enc": "i16", "scale": 1}, {"signal": 1025, "name": "STRESS_2", "offset": 2, "enc": "i16", "scale": 1}, {"signal": 1026, "name": "STRESS_3", "offset": 4, "enc": "i16", "scale": 1}, {"signal": 1027, "name": "STRESS_4", "offset": 6, "enc": "i16", "scale": 1}]},
-    {"id": 1025, "name": "STRESS_5_8", "sender": 5, "rate_hz": 100, "dlc": 8, "counter_offset": null, "fields": [{"signal": 1028, "name": "STRESS_5", "offset": 0, "enc": "i16", "scale": 1}, {"signal": 1029, "name": "STRESS_6", "offset": 2, "enc": "i16", "scale": 1}, {"signal": 1030, "name": "STRESS_7", "offset": 4, "enc": "i16", "scale": 1}, {"signal": 1031, "name": "STRESS_8", "offset": 6, "enc": "i16", "scale": 1}]},
-    {"id": 1280, "name": "BRAKE_TEMPS", "sender": 4, "rate_hz": 10, "dlc": 8, "counter_offset": null, "fields": [{"signal": 1280, "name": "TEMP_BRAKE_FL", "offset": 0, "enc": "i16", "scale": 0.100000001}, {"signal": 1281, "name": "TEMP_BRAKE_FR", "offset": 2, "enc": "i16", "scale": 0.100000001}, {"signal": 1282, "name": "TEMP_BRAKE_BL", "offset": 4, "enc": "i16", "scale": 0.100000001}, {"signal": 1283, "name": "TEMP_BRAKE_BR", "offset": 6, "enc": "i16", "scale": 0.100000001}]},
-    {"id": 1281, "name": "CVT_TEMP", "sender": 4, "rate_hz": 10, "dlc": 2, "counter_offset": null, "fields": [{"signal": 1284, "name": "TEMP_CVT", "offset": 0, "enc": "i16", "scale": 0.100000001}]},
+    {"id": 776, "name": "IMU_CH_ACCEL", "sender": 6, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 792, "name": "IMU_CH_ACCEL_X", "offset": 0, "enc": "i16", "scale": 0.00999999978}, {"signal": 793, "name": "IMU_CH_ACCEL_Y", "offset": 2, "enc": "i16", "scale": 0.00999999978}, {"signal": 794, "name": "IMU_CH_ACCEL_Z", "offset": 4, "enc": "i16", "scale": 0.00999999978}]},
+    {"id": 777, "name": "IMU_CH_GYRO", "sender": 6, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 795, "name": "IMU_CH_GYRO_X", "offset": 0, "enc": "i16", "scale": 0.00100000005}, {"signal": 796, "name": "IMU_CH_GYRO_Y", "offset": 2, "enc": "i16", "scale": 0.00100000005}, {"signal": 797, "name": "IMU_CH_GYRO_Z", "offset": 4, "enc": "i16", "scale": 0.00100000005}]},
+    {"id": 782, "name": "CHASSIS_ORIENTATION", "sender": 6, "rate_hz": 100, "dlc": 8, "counter_offset": null, "fields": [{"signal": 804, "name": "CHASSIS_QUAT_W", "offset": 0, "enc": "i16", "scale": 6.10351562e-05}, {"signal": 805, "name": "CHASSIS_QUAT_X", "offset": 2, "enc": "i16", "scale": 6.10351562e-05}, {"signal": 806, "name": "CHASSIS_QUAT_Y", "offset": 4, "enc": "i16", "scale": 6.10351562e-05}, {"signal": 807, "name": "CHASSIS_QUAT_Z", "offset": 6, "enc": "i16", "scale": 6.10351562e-05}]},
+    {"id": 784, "name": "WHEEL_FL", "sender": 7, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 816, "name": "WHEEL_SPEED_FL", "offset": 0, "enc": "u16", "scale": 1}, {"signal": 817, "name": "SHOCK_POS_FL", "offset": 2, "enc": "i16", "scale": 9.99999975e-05}]},
+    {"id": 785, "name": "WHEEL_FR", "sender": 8, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 818, "name": "WHEEL_SPEED_FR", "offset": 0, "enc": "u16", "scale": 1}, {"signal": 819, "name": "SHOCK_POS_FR", "offset": 2, "enc": "i16", "scale": 9.99999975e-05}]},
+    {"id": 786, "name": "WHEEL_BL", "sender": 9, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 820, "name": "WHEEL_SPEED_BL", "offset": 0, "enc": "u16", "scale": 1}, {"signal": 821, "name": "SHOCK_POS_BL", "offset": 2, "enc": "i16", "scale": 9.99999975e-05}]},
+    {"id": 787, "name": "WHEEL_BR", "sender": 10, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 822, "name": "WHEEL_SPEED_BR", "offset": 0, "enc": "u16", "scale": 1}, {"signal": 823, "name": "SHOCK_POS_BR", "offset": 2, "enc": "i16", "scale": 9.99999975e-05}]},
+    {"id": 1024, "name": "STRESS_1_3", "sender": 5, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1024, "name": "STRESS_1", "offset": 0, "enc": "i16", "scale": 1}, {"signal": 1025, "name": "STRESS_2", "offset": 2, "enc": "i16", "scale": 1}, {"signal": 1026, "name": "STRESS_3", "offset": 4, "enc": "i16", "scale": 1}]},
+    {"id": 1025, "name": "STRESS_4_6", "sender": 5, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1027, "name": "STRESS_4", "offset": 0, "enc": "i16", "scale": 1}, {"signal": 1028, "name": "STRESS_5", "offset": 2, "enc": "i16", "scale": 1}, {"signal": 1029, "name": "STRESS_6", "offset": 4, "enc": "i16", "scale": 1}]},
+    {"id": 1026, "name": "STRESS_7_8", "sender": 5, "rate_hz": 100, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1030, "name": "STRESS_7", "offset": 0, "enc": "i16", "scale": 1}, {"signal": 1031, "name": "STRESS_8", "offset": 2, "enc": "i16", "scale": 1}]},
+    {"id": 1282, "name": "CVT_TEMP", "sender": 2, "rate_hz": 10, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1284, "name": "TEMP_CVT", "offset": 0, "enc": "i16", "scale": 0.100000001}]},
+    {"id": 1283, "name": "BRAKE_TEMP_FL", "sender": 7, "rate_hz": 10, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1280, "name": "TEMP_BRAKE_FL", "offset": 0, "enc": "i16", "scale": 0.100000001}]},
+    {"id": 1284, "name": "BRAKE_TEMP_FR", "sender": 8, "rate_hz": 10, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1281, "name": "TEMP_BRAKE_FR", "offset": 0, "enc": "i16", "scale": 0.100000001}]},
+    {"id": 1285, "name": "BRAKE_TEMP_BL", "sender": 9, "rate_hz": 10, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1282, "name": "TEMP_BRAKE_BL", "offset": 0, "enc": "i16", "scale": 0.100000001}]},
+    {"id": 1286, "name": "BRAKE_TEMP_BR", "sender": 10, "rate_hz": 10, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1283, "name": "TEMP_BRAKE_BR", "offset": 0, "enc": "i16", "scale": 0.100000001}]},
     {"id": 1536, "name": "GPS_POSITION", "sender": 6, "rate_hz": 10, "dlc": 8, "counter_offset": null, "fields": [{"signal": 1536, "name": "GPS_LATITUDE", "offset": 0, "enc": "i32", "scale": 1}, {"signal": 1537, "name": "GPS_LONGITUDE", "offset": 4, "enc": "i32", "scale": 1}]},
     {"id": 1537, "name": "GPS_MOTION", "sender": 6, "rate_hz": 10, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1539, "name": "GPS_SPEED", "offset": 0, "enc": "u16", "scale": 0.00999999978}, {"signal": 1540, "name": "GPS_COURSE", "offset": 2, "enc": "u16", "scale": 0.00999999978}, {"signal": 1538, "name": "GPS_ALTITUDE", "offset": 4, "enc": "i16", "scale": 0.100000001}]},
     {"id": 1538, "name": "GPS_STATUS", "sender": 6, "rate_hz": 10, "dlc": 8, "counter_offset": null, "fields": [{"signal": 1544, "name": "GPS_UTC", "offset": 0, "enc": "u32", "scale": 1}, {"signal": 1541, "name": "GPS_FIX", "offset": 4, "enc": "u8", "scale": 1}, {"signal": 1542, "name": "GPS_SATELLITES", "offset": 5, "enc": "u8", "scale": 1}, {"signal": 1543, "name": "GPS_HDOP", "offset": 6, "enc": "u16", "scale": 0.00999999978}]},
-    {"id": 1546, "name": "COCKPIT_STATUS", "sender": 6, "rate_hz": 1, "dlc": 2, "counter_offset": null, "fields": [{"signal": 1552, "name": "COCKPIT_BATTERY", "offset": 0, "enc": "u8", "scale": 1}, {"signal": 1553, "name": "COCKPIT_LINK", "offset": 1, "enc": "u8", "scale": 1}]}
+    {"id": 1546, "name": "COCKPIT_STATUS", "sender": 6, "rate_hz": 1, "dlc": 8, "counter_offset": 6, "fields": [{"signal": 1552, "name": "COCKPIT_BATTERY", "offset": 0, "enc": "u8", "scale": 1}, {"signal": 1553, "name": "COCKPIT_LINK", "offset": 1, "enc": "u8", "scale": 1}]}
   ],
-  "can_ids": {"time_sync": 1, "time_follow_up": 2, "command": 16, "event_base": 32, "heartbeat_base": 1792, "health_base": 1792, "update_ctrl": 17, "update_data": 18, "update_status_base": 48, "can_node_max": 10, "time_sync_hz": 10, "bitrate": 500000},
+  "can_ids": {"time_sync": 1, "time_follow_up": 2, "command": 16, "event_base": 32, "heartbeat_base": 1792, "health_base": 1792, "update_ctrl": 17, "update_data": 18, "update_status_base": 48, "can_node_max": 10, "time_sync_hz": 10, "bitrate": 1000000},
   "encodings": ["i16", "u16", "u8", "i32", "u32"],
   "heartbeat_err_flags": {"NOT_SYNCED": 1, "SENSOR": 2, "CAN": 4, "CONFIG": 8, "STORAGE": 16, "SIM": 32, "LOSS": 64, "LINK": 128},
   "commands": [{"code": 1, "name": "SESSION_START"}, {"code": 2, "name": "SESSION_STOP"}, {"code": 3, "name": "MARK"}],
   "update": {"version": 1, "ops": ["", "BEGIN", "QUERY", "END", "ACTIVATE", "ABORT", "INFO"], "results": ["OK", "ERR_STATE", "ERR_SIZE", "ERR_LENGTH", "ERR_CRC", "ERR_IMAGE", "ERR_WRONG_FW", "ERR_FLASH", "ERR_NO_SLOT", "ERR_OP"], "states": ["IDLE", "RECEIVING", "STAGED"]},
   "nodes": [
-    {"id": 1, "name": "imu"},
     {"id": 2, "name": "powertrain"},
     {"id": 3, "name": "driver_input"},
-    {"id": 4, "name": "temperature"},
     {"id": 5, "name": "stress"},
     {"id": 6, "name": "central"},
     {"id": 7, "name": "corner_fl"},
@@ -124,7 +135,7 @@ CATALOG_JSON = r"""{
     {"id": 10, "name": "corner_br"},
     {"id": 11, "name": "cockpit"}
   ],
-  "units": ["", "m/s^2", "rad/s", "degC", "rpm", "m/s", "%", "deg*1e-7", "m", "deg", "count", "ue", "unix_s", "bitmask"],
+  "units": ["", "m/s^2", "rad/s", "degC", "rpm", "m/s", "%", "deg*1e-7", "m", "deg", "count", "ue", "unix_s", "bitmask", "mL/min"],
   "value_types": ["none", "f32", "i32", "u32", "bool", "status", "raw"],
   "unavailable_reasons": ["UNSPECIFIED", "NOT_FITTED", "NO_DATA", "SENSOR_FAULT", "OUT_OF_RANGE", "NOT_CALIBRATED", "BUS_ERROR"],
   "events": [{"code": 1, "name": "BOOT"}, {"code": 2, "name": "SESSION_START"}, {"code": 3, "name": "TIME_SYNCED"}, {"code": 4, "name": "TIME_STEP"}, {"code": 5, "name": "CONFIG_INVALID"}, {"code": 16, "name": "SENSOR_INIT_FAIL"}, {"code": 17, "name": "SENSOR_RECOVERED"}, {"code": 32, "name": "CAN_BUS_OFF"}, {"code": 33, "name": "CAN_RECOVERED"}, {"code": 48, "name": "SD_MISSING"}, {"code": 49, "name": "SD_WRITE_ERROR"}, {"code": 50, "name": "SD_MOUNTED"}, {"code": 64, "name": "QUEUE_OVERFLOW"}, {"code": 80, "name": "NODE_LOST"}, {"code": 81, "name": "NODE_FOUND"}, {"code": 82, "name": "NODE_MISSING"}, {"code": 96, "name": "CAN_PINS_UNSET"}]

@@ -36,7 +36,7 @@ from ..core.lbr_session import (
 
 CSV_COLUMNS = ("t_s", "kind", "node", "name", "value", "unit", "status", "synced", "seq")
 SUPPORTED_VERSION = 1
-TESTED_PROTOCOL_VERSION = 4
+TESTED_PROTOCOL_VERSION = 6
 TESTED_LOG_FORMAT_VERSION = 1
 
 _CRASH_RESETS = frozenset({"PANIC", "WATCHDOG", "BROWNOUT"})

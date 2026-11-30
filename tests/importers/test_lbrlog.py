@@ -43,10 +43,10 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "lbr"
 #: Binary fixtures are stored as hex text (see tests/fixtures/lbr/README.md).
 GOLDEN_BYTES = bytes.fromhex((FIXTURES / "session.lbr.hex").read_text())
-CATALOG_HASH = 580578432
+CATALOG_HASH = 2463738625
 #: Offsets of the records in session.lbr, from session.json.
 OFFSETS = [r["offset"] for r in json.loads((FIXTURES / "session.json").read_text())["records"]]
-END_OF_RECORDS = 688  # session.json: END at 666, 22 bytes; 9 truncated bytes follow
+END_OF_RECORDS = 689  # session.json: END at 667, 22 bytes; 9 truncated bytes follow
 
 
 # -- record writer (docs/protocol.md, "Log format") ---------------------------
@@ -60,7 +60,7 @@ def record(rtype: int, payload: bytes, flags: int = 0) -> bytes:
 def session(
     *,
     fmt: int = 1,
-    proto: int = 4,
+    proto: int = 6,
     catalog_hash: int = CATALOG_HASH,
     node: int = 6,
     start_us: int = 1_000,
@@ -192,10 +192,10 @@ def golden_file(tmp_path: Path) -> Path:
 
 def test_golden_fixture_is_the_pinned_firmware_file() -> None:
     digest = hashlib.sha256(GOLDEN_BYTES).hexdigest()
-    assert digest == "29933a8e14328389054d2cb72f7e0237ce9c87e58dce9ca04ac114e62d694a27"
+    assert digest == "1a4a50fdf71b0e05789da53cb229094ce2ccf93b0863b629182c973120702aeb"
     capture = bytes.fromhex((FIXTURES / "can_capture.bin.hex").read_text())
     assert hashlib.sha256(capture).hexdigest() == (
-        "d3f7f88ff452a93054e9064ae539d9d5c5a290c2c5feca8c3d12abe144a78fff"
+        "68a57fac8c7ea56998098ccfd1b0d1fd4888aca3cd6a166627faa5aeb196b9b3"
     )
 
 
@@ -220,8 +220,8 @@ def test_golden_log_matches_the_reference_csv_export_value_for_value(
     assert s is not None
     assert {k: str(getattr(s, k)) for k in session_rows} == session_rows
     assert other["format.lbr_csv_version"] == "1"
-    assert other["config.node"] == "central" and other["config.can_bitrate"] == "500000"
-    assert dict(s.config) == {"node": "central", "node_id": "6", "can_bitrate": "500000"}
+    assert other["config.node"] == "central" and other["config.can_bitrate"] == "1000000"
+    assert dict(s.config) == {"node": "central", "node_id": "6", "can_bitrate": "1000000"}
     assert int(other["end.records_written"]) == log.integrity.records_written == 18
     i = log.integrity
     assert {
@@ -284,7 +284,7 @@ def test_can_capture_decodes_like_the_firmware() -> None:
     frames = [capture[i : i + 22] for i in range(0, len(capture), 22)]
     log = read(session() + b"".join(record(0x04, frame) for frame in frames))
     expected = json.loads((FIXTURES / "can_capture.json").read_text())["frames"]
-    assert len(expected) == len(frames) == 27
+    assert len(expected) == len(frames) == 32
     catalog = json.loads(CATALOG_JSON)
     nodes = {n["id"]: n["name"] for n in catalog["nodes"]}
     err_flags = catalog["heartbeat_err_flags"]
@@ -377,7 +377,7 @@ def test_bit_flip_skips_only_the_damaged_record() -> None:
     golden = rows(read(GOLDEN_BYTES))
     assert rows(log) == [row for row in golden if row[0].name != "GPS_LATITUDE"]
     assert (
-        "skipped 30 corrupt bytes in 1 region(s) at offset 114 (30 bytes)"
+        "skipped 30 corrupt bytes in 1 region(s) at offset 115 (30 bytes)"
         in (integrity.problems()[0])
     )
     assert accounted(log) == len(damaged)
@@ -616,10 +616,10 @@ def test_unavailable_nan_unknown_signal_and_type_conflicts() -> None:
     data = b"".join(
         [
             session(),
-            sample(0x0504, 4, 1, 3, 1_000, valid=False),  # TEMP_CVT, SENSOR_FAULT
-            sample(0x0504, 4, 1, 99, 2_000, valid=False),  # unknown reason code
-            sample(0x0504, 4, 1, nan, 3_000),
-            sample(0x0504, 4, 4, 1, 4_000),  # bool on an f32 channel
+            sample(0x0504, 2, 1, 3, 1_000, valid=False),  # TEMP_CVT, SENSOR_FAULT
+            sample(0x0504, 2, 1, 99, 2_000, valid=False),  # unknown reason code
+            sample(0x0504, 2, 1, nan, 3_000),
+            sample(0x0504, 2, 4, 1, 4_000),  # bool on an f32 channel
             sample(0x7F01, 9, 6, 0xDEADBEEF, 5_000, seq=11),  # unknown signal: kept raw
             sample(0x0700, 6, 5, 0x0003_0063, 6_000),  # EVENT with an unknown code
             sample(0x0700, 6, 5, 2, 7_000, valid=False),  # unavailable EVENT
@@ -628,7 +628,7 @@ def test_unavailable_nan_unknown_signal_and_type_conflicts() -> None:
         ]
     )
     log = read(data)
-    temp = log.channel("temperature", "sample", "TEMP_CVT")
+    temp = log.channel("powertrain", "sample", "TEMP_CVT")
     assert [temp.statuses[i] for i in temp.status] == ["SENSOR_FAULT", "reason_99", "ok"]
     assert temp.available.tolist() == [False, False, True] and np.isnan(temp.values[2])
     raw = log.channel("corner_bl", "sample", "signal_0x7f01")
@@ -639,7 +639,7 @@ def test_unavailable_nan_unknown_signal_and_type_conflicts() -> None:
     assert [event.statuses[i] for i in event.status] == ["ok", "NO_DATA"]
     assert log.channel("central", "sample", "COCKPIT_LINK").values.tolist() == [1.0]
     reasons = [r.reason for r in log.integrity.rejected_records]
-    assert reasons[0] == "temperature TEMP_CVT: value type changed from f32 to bool"
+    assert reasons[0] == "powertrain TEMP_CVT: value type changed from f32 to bool"
     assert "beyond the signed 64-bit nanosecond range" in reasons[1]
 
 
@@ -655,7 +655,7 @@ def test_bus_sync_tracking_follows_heartbeats_and_events() -> None:
         can(20_200, 0x20 + 6, struct.pack("<HH", 0x51, 7) + bytes([3, 0, 0, 0])),  # FOUND 7
         can(20_300, 0x707, b"\x01\x00"),
         can(30_100, 0x300, struct.pack("<hhhH", 7, 8, 9, 3)),
-        can(30_200, 0x501, struct.pack("<h", -32768 + 2)),  # CVT temp: NO_DATA
+        can(30_200, 0x502, struct.pack("<hhhH", -32768 + 2, 0, 0, 3)),  # CVT temp: NO_DATA
         can(30_300, 0x200, struct.pack("<HHHH", 0xFFF9, 1234, 0, 3)),  # NOT_FITTED engine
         can(30_400, 0x7FF, b"\x01\x02\x03\x04\x05\x06\x07\x08"),  # unknown id
         can(30_500, 0x720 + 0x0B, b"\0" * 8),  # health page 11 of node 2, zero fields
@@ -672,7 +672,7 @@ def test_bus_sync_tracking_follows_heartbeats_and_events() -> None:
     assert boot.texts == ("BOOT",) and boot.times_us.tolist() == [10_000]
     found = log.channel("central", "sample", "FAULT")
     assert found.texts == ("NODE_FOUND",) and found.values.tolist() == [7.0]
-    cvt = log.channel("temperature", "sample", "TEMP_CVT", NODE_CLOCK)
+    cvt = log.channel("powertrain", "sample", "TEMP_CVT", NODE_CLOCK)
     assert [cvt.statuses[i] for i in cvt.status] == ["NO_DATA"]
     engine = log.channel("powertrain", "sample", "ENGINE_RPM", NODE_CLOCK)
     assert [engine.statuses[i] for i in engine.status] == ["NOT_FITTED"]

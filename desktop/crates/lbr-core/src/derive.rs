@@ -1,6 +1,11 @@
 //! Derived signals computed from raw channels: the attitude (roll, pitch,
 //! yaw) of every IMU, and each wheel hub's tilt relative to the chassis.
 //!
+//! When the session has the chassis orientation quaternion
+//! (`CHASSIS_QUAT_W/X/Y/Z`, the chassis IMU's own sensor fusion), the chassis
+//! roll, pitch and yaw come from it; otherwise they are estimated from the
+//! chassis IMU like every hub.
+//!
 //! IMU sets are found by the catalog's naming (`IMU_<TAG>_ACCEL_X` ...
 //! `IMU_<TAG>_GYRO_Z`), so a new IMU in the catalog gets attitude for free.
 //! Each set runs a complementary filter: the gyro integrates angle, and the
@@ -47,6 +52,38 @@ struct ImuSet {
     ptr: [usize; 5],
     filter: Filter,
     is_chassis: bool,
+    /// A chassis estimate replaced by the orientation quaternion.
+    suppressed: bool,
+}
+
+/// Chassis attitude from the orientation quaternion (sensor frame to the
+/// IMU's world frame, Z up).
+#[derive(Debug, Clone)]
+struct Quat {
+    /// Channels of W, X, Y, Z.
+    q: [usize; 4],
+    out: [usize; 3],
+    /// Next W sample to process.
+    next: usize,
+    /// Read positions in X, Y, Z.
+    ptr: [usize; 3],
+    /// Outputs already written up to this time (by an IMU estimate that ran
+    /// before the quaternion appeared): later samples only.
+    after: i64,
+}
+
+/// Roll (right side down +), pitch (nose down +) and yaw (left +), degrees,
+/// of a sensor-to-world quaternion; `None` if it is not near unit length.
+pub fn quat_to_rpy(w: f64, x: f64, y: f64, z: f64) -> Option<[f64; 3]> {
+    let n = (w * w + x * x + y * y + z * z).sqrt();
+    if !n.is_finite() || !(0.5..1.5).contains(&n) {
+        return None;
+    }
+    let (w, x, y, z) = (w / n, x / n, y / n, z / n);
+    let roll = (2.0 * (w * x + y * z)).atan2(1.0 - 2.0 * (x * x + y * y));
+    let pitch = (2.0 * (w * y - z * x)).clamp(-1.0, 1.0).asin();
+    let yaw = (2.0 * (w * z + x * y)).atan2(1.0 - 2.0 * (y * y + z * z));
+    Some([roll.to_degrees(), pitch.to_degrees(), yaw.to_degrees()])
 }
 
 #[derive(Debug, Clone)]
@@ -74,6 +111,7 @@ struct Speed {
 pub struct Deriver {
     speed: Speed,
     sets: Vec<ImuSet>,
+    quat: Option<Quat>,
     relative: Vec<Relative>,
     terrain: Option<crate::terrain::Terrain>,
     seen_channels: usize,
@@ -100,6 +138,7 @@ impl Deriver {
         if s.channels.len() == self.seen_channels {
             return;
         }
+        self.discover_quat(s);
         self.discover_imus(s);
         if self.speed.channel.is_none() {
             self.speed.channel = crate::terrain::speed_channel(s);
@@ -107,12 +146,45 @@ impl Deriver {
         // Terrain needs chassis attitude and a speed; a live session may
         // bring the speed later, so look again whenever channels appear.
         if self.terrain.is_none() {
-            if let Some(ch) = self.sets.iter().find(|x| x.is_chassis) {
-                let (yaw, pitch) = (ch.out[2], ch.out[1]);
-                self.terrain = crate::terrain::Terrain::discover(s, yaw, pitch);
+            if let Some(out) = self.chassis_out() {
+                self.terrain = crate::terrain::Terrain::discover(s, out[2], out[1]);
             }
         }
         self.seen_channels = s.channels.len();
+    }
+
+    /// The chassis roll, pitch and yaw channels, from either source.
+    fn chassis_out(&self) -> Option<[usize; 3]> {
+        self.quat.as_ref().map(|q| q.out).or_else(|| self.sets.iter().find(|x| x.is_chassis).map(|x| x.out))
+    }
+
+    fn discover_quat(&mut self, s: &mut Session) {
+        if self.quat.is_some() {
+            return;
+        }
+        let mut q = [None; 4];
+        for (i, c) in s.channels.iter().enumerate() {
+            if c.meta.clock != "central" || c.meta.node == "derived" {
+                continue;
+            }
+            if let Some(k) = ["CHASSIS_QUAT_W", "CHASSIS_QUAT_X", "CHASSIS_QUAT_Y", "CHASSIS_QUAT_Z"].iter().position(|n| *n == c.meta.name) {
+                q[k] = Some(i);
+            }
+        }
+        let [Some(w), Some(x), Some(y), Some(z)] = q else { return };
+        let what = "from the chassis orientation quaternion (CHASSIS_QUAT_*, the IMU's sensor fusion)";
+        let out = [
+            s.derived_channel("derived/chassis/roll", "roll", "deg", &format!("Chassis roll (positive: right side down), {what}")),
+            s.derived_channel("derived/chassis/pitch", "pitch", "deg", &format!("Chassis pitch (positive: nose down), {what}")),
+            s.derived_channel("derived/chassis/yaw", "yaw", "deg", &format!("Chassis yaw (positive: left), {what}")),
+        ];
+        // A live session may have run the IMU estimate first: it stops here,
+        // and the quaternion continues after its last sample.
+        let after = s.channels[out[0]].t_us.last().copied().unwrap_or(i64::MIN);
+        for x in self.sets.iter_mut().filter(|x| x.is_chassis) {
+            x.suppressed = true;
+        }
+        self.quat = Some(Quat { q: [w, x, y, z], out, next: 0, ptr: [0; 3], after });
     }
 
     fn discover_imus(&mut self, s: &mut Session) {
@@ -141,6 +213,9 @@ impl Deriver {
         for (tag, (node, idx)) in tags {
             let Some(idx) = idx.iter().copied().collect::<Option<Vec<usize>>>() else { continue };
             let is_chassis = tag == "CH" || tag == "CHASSIS";
+            if is_chassis && self.quat.is_some() {
+                continue;
+            }
             let group = if is_chassis { "chassis".to_string() } else { node.clone() };
             if self.sets.iter().any(|x| x.group == group) {
                 continue;
@@ -160,11 +235,12 @@ impl Deriver {
                 ptr: [0; 5],
                 filter: Filter::default(),
                 is_chassis,
+                suppressed: false,
             });
         }
-        if let Some(ch) = self.sets.iter().position(|x| x.is_chassis) {
+        if self.chassis_out().is_some() {
             for h in 0..self.sets.len() {
-                if h == ch || self.relative.iter().any(|r| r.hub == h) {
+                if self.sets[h].is_chassis || self.relative.iter().any(|r| r.hub == h) {
                     continue;
                 }
                 let g = self.sets[h].group.clone();
@@ -180,9 +256,39 @@ impl Deriver {
     /// Process every input sample added since the last call.
     pub fn update(&mut self, s: &mut Session) {
         self.discover(s);
-        let chassis = self.sets.iter().position(|x| x.is_chassis);
+        if let Some(q) = self.quat.as_mut() {
+            let mut out: Vec<(i64, [f64; 3])> = Vec::new();
+            {
+                let ch = &s.channels;
+                let w = &ch[q.q[0]];
+                for k in q.next..w.len() {
+                    let t = w.t_us[k];
+                    if t <= q.after {
+                        continue;
+                    }
+                    let mut v = [w.values[k], f64::NAN, f64::NAN, f64::NAN];
+                    for j in 0..3 {
+                        let c = &ch[q.q[j + 1]];
+                        // The four fields share one frame, so one time.
+                        if let Some(i) = seek(&c.t_us, &mut q.ptr[j], t) {
+                            if c.t_us[i] == t {
+                                v[j + 1] = c.values[i];
+                            }
+                        }
+                    }
+                    out.push((t, quat_to_rpy(v[0], v[1], v[2], v[3]).unwrap_or([f64::NAN; 3])));
+                }
+                q.next = w.len();
+            }
+            for (t, v) in out {
+                for (j, &o) in q.out.iter().enumerate() {
+                    s.push_derived(o, t, v[j]);
+                }
+            }
+        }
+        let chassis_out = self.chassis_out();
         let speed = &mut self.speed;
-        for set in &mut self.sets {
+        for set in self.sets.iter_mut().filter(|x| !x.suppressed) {
             let mut out: Vec<(i64, [f64; 3])> = Vec::new();
             {
                 let ch = &s.channels;
@@ -285,11 +391,10 @@ impl Deriver {
                 }
             }
         }
-        let Some(ch) = chassis else { return };
+        let Some(chassis_out) = chassis_out else { return };
         if let Some(terrain) = self.terrain.as_mut() {
             terrain.update(s);
         }
-        let chassis_out = self.sets[ch].out;
         for rel in &mut self.relative {
             let hub_out = self.sets[rel.hub].out;
             let mut out: Vec<(i64, f64, f64)> = Vec::new();

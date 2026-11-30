@@ -110,6 +110,9 @@ const GRAVITY: f64 = 9.80665;
 const LOOP_LAT: f64 = 30.2849;
 const LOOP_LON: f64 = -97.7341;
 const LOOP_RADIUS_M: f64 = 120.0;
+/// Fictional tire radius and half track, meters.
+const WHEEL_RADIUS_M: f64 = 0.29;
+const HALF_TRACK_M: f64 = 0.62;
 
 /// Vehicle state the signals are drawn from.
 #[derive(Clone, Default)]
@@ -126,8 +129,9 @@ struct Vehicle {
     cvt_rpm: f64,
     brake_temp: [f64; 4],
     cvt_temp: f64,
-    fuel: f64,
-    battery: [f64; 5],
+    /// Fuel flow to the carburetor, mL/min.
+    fuel_flow: f64,
+    cockpit_battery: f64,
     /// Ground height under each wheel (FL, FR, BL, BR), meters.
     bump: [f64; 4],
     road_prev: [[f64; 2]; 4],
@@ -171,8 +175,8 @@ impl Synth {
         let v = Vehicle {
             brake_temp: [28.0; 4],
             cvt_temp: 35.0,
-            fuel: 92.0,
-            battery: [100.0, 98.0, 97.0, 99.0, 88.0],
+            fuel_flow: 6.0,
+            cockpit_battery: 88.0,
             engine_rpm: 1800.0,
             ..Default::default()
         };
@@ -200,7 +204,8 @@ impl Synth {
 
     /// The SESSION record payload this run's log starts with.
     pub fn session_payload(&self) -> Vec<u8> {
-        let config = "node=central\nnode_id=6\ncan_bitrate=500000\nsource=synthetic demo (fictional data)\n";
+        let bitrate = if self.cat.ids.bitrate > 0 { self.cat.ids.bitrate } else { 1_000_000 };
+        let config = format!("node=central\nnode_id=6\ncan_bitrate={bitrate}\nsource=synthetic demo (fictional data)\n");
         let mut p = Vec::new();
         p.extend_from_slice(&1u16.to_le_bytes());
         p.extend_from_slice(&(self.cat.protocol_version as u16).to_le_bytes());
@@ -257,10 +262,10 @@ impl Synth {
             *b += (v.brake * v.speed * 0.09 - (*b - 28.0) * 0.012) * dt;
         }
         v.cvt_temp += ((v.engine_rpm - 1800.0) * 0.00025 - (v.cvt_temp - 35.0) * 0.006) * dt;
-        v.fuel = (v.fuel - v.gas * 0.00004 * dt * 10.0).max(0.0);
-        for b in &mut v.battery {
-            *b = (*b - 0.0009 * dt).max(0.0);
-        }
+        // Fuel flow follows the throttle with the carburetor's lag.
+        let flow_target = 6.0 + v.gas * 0.32;
+        v.fuel_flow += (flow_target - v.fuel_flow) * (dt * 3.0).min(1.0);
+        v.cockpit_battery = (v.cockpit_battery - 0.0009 * dt).max(0.0);
         // Terrain, fixed in space along the distance driven: rolling hills
         // (which pitch the car), a bumpy surface that differs between the
         // left and right tracks, and a whoops section each lap. The rears
@@ -334,7 +339,7 @@ impl Synth {
             "STEERING_ANGLE" => v.steer,
             "ENGINE_RPM" => v.engine_rpm + n * 12.0,
             "CVT_RPM" => v.cvt_rpm + n * 6.0,
-            "FUEL_LEVEL" => v.fuel,
+            "FUEL_FLOW" => (v.fuel_flow + n * 0.3).max(0.0),
             "TEMP_CVT" => v.cvt_temp + n * 0.1,
             "GPS_LATITUDE" => {
                 let a = v.distance / LOOP_RADIUS_M;
@@ -353,15 +358,35 @@ impl Synth {
             "GPS_FIX" => 3.0,
             "GPS_SATELLITES" => 10.0 + (t / 30.0).sin().round(),
             "GPS_HDOP" => 0.9 + 0.1 * (t / 17.0).sin(),
-            "COCKPIT_BATTERY" => v.battery[4],
+            "COCKPIT_BATTERY" => v.cockpit_battery,
             "COCKPIT_LINK" => 1.0,
             s if s.starts_with("TEMP_BRAKE_") => {
                 let i = ["FL", "FR", "BL", "BR"].iter().position(|c| s.ends_with(c)).unwrap_or(0);
                 v.brake_temp[i] + n * 0.2
             }
-            s if s.starts_with("CORNER_") && s.ends_with("_BATTERY") => {
-                let i = ["FL", "FR", "BL", "BR"].iter().position(|c| s.contains(c)).unwrap_or(0);
-                v.battery[i]
+            s if s.starts_with("WHEEL_SPEED_") => {
+                // The inside (left, on this loop) wheels turn slower.
+                let i = ["FL", "FR", "BL", "BR"].iter().position(|c| s.ends_with(c)).unwrap_or(0);
+                let side = if i % 2 == 0 { -1.0 } else { 1.0 };
+                let ground = (v.speed + side * v.yaw_rate * HALF_TRACK_M).max(0.0);
+                ground * 60.0 / (std::f64::consts::TAU * WHEEL_RADIUS_M)
+            }
+            s if s.starts_with("SHOCK_POS_") => {
+                // Fictional linear potentiometer: the corner's travel, meters.
+                let i = ["FL", "FR", "BL", "BR"].iter().position(|c| s.ends_with(c)).unwrap_or(0);
+                v.travel[i] / 1000.0 + n * 0.0002
+            }
+            s if s.starts_with("CHASSIS_QUAT_") => {
+                // Sensor frame to world (X forward, Y left, Z up): yaw, then
+                // pitch, then roll (right side down +, nose down +, left +).
+                let (r, p, y) = (v.roll.to_radians() / 2.0, v.pitch.to_radians() / 2.0, v.heading / 2.0);
+                let (cr, sr, cp, sp, cy, sy) = (r.cos(), r.sin(), p.cos(), p.sin(), y.cos(), y.sin());
+                match s.as_bytes().last() {
+                    Some(b'W') => cr * cp * cy + sr * sp * sy,
+                    Some(b'X') => sr * cp * cy - cr * sp * sy,
+                    Some(b'Y') => cr * sp * cy + sr * cp * sy,
+                    _ => cr * cp * sy - sr * sp * cy,
+                }
             }
             s if s.starts_with("STRESS_") => {
                 let i: usize = s[7..].parse().unwrap_or(1);
@@ -449,16 +474,18 @@ impl Synth {
         let t = t_ms as f64 / 1000.0;
         let now = self.now_us();
         self.drive(0.001);
-        let can_nodes = self.cat.ids.can_node_max as u8;
+        // The catalog's CAN nodes (retired ids are gone from it).
+        let mut can_nodes: Vec<u8> = self.cat.nodes.keys().copied().filter(|&n| self.cat.is_can_node(n as i64)).collect();
+        can_nodes.sort();
 
         if t_ms == 0 {
             out.push(SynthRecord::Text { text: "I (1500) central: session started (synthetic demo data)".into() });
-            for node in 1..=can_nodes {
+            for &node in &can_nodes {
                 self.event(out, node, self.code("BOOT"), 0, false, now + node as u64 * 37);
             }
         }
         // Heartbeats at 1 Hz, offset per node; the outage node reports DEGRADED.
-        for node in 1..=can_nodes {
+        for &node in &can_nodes {
             if (t_ms + node as u64 * 83) % 1000 == 0 {
                 let degraded = node == 10 && t >= self.outage.0 && t < self.outage.1;
                 let data = [if degraded { 2 } else { 1 }, if degraded { 2 } else { 0 }, 0, 0, 0, 0, 0, 0];
@@ -477,7 +504,7 @@ impl Synth {
             }
         }
         if t_ms == 200 {
-            for node in 1..=can_nodes {
+            for &node in &can_nodes {
                 self.event(out, node, self.code("TIME_SYNCED"), 0, false, now + node as u64 * 11);
             }
         }

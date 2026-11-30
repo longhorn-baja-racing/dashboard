@@ -1,4 +1,4 @@
-# Live USB serial source (firmware protocol v4)
+# Live USB serial source (firmware protocol v6)
 
 **USB serial (firmware live)** in the source picker shows what the Central
 Controller streams on its USB cable while it runs. The adapter is read-only:
@@ -6,7 +6,7 @@ it opens the port for reading, never writes a byte and sends no commands
 (not even the firmware's `STAT`, `LIST` or `DUMP` host commands).
 
 The format is the firmware's `docs/protocol.md` ("Transport packets", protocol
-version 4, branch `esp32-development`) and is pinned by its golden capture
+version 6, branch `esp32-development`) and is pinned by its golden capture
 `dev/tests/fixtures/stream_usb.bin`, copied to `tests/fixtures/lbr/` with the
 firmware's expected decode.
 

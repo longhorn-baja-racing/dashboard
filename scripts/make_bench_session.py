@@ -1,8 +1,8 @@
 """Generate deterministic, mixed-rate lbr-csv sessions for performance work.
 
 The data is synthetic but shaped like a real DAQ export: 24 IMU signals at
-100 Hz on four corner nodes, 9 temperature/GPS signals at 10 Hz and 2 signals at
-1 Hz, with per-sample timing jitter (irregular, slightly out of order across
+100 Hz on four corner nodes, 10 temperature, fuel flow and GPS signals at 10 Hz
+and 1 signal at 1 Hz, with per-sample timing jitter (irregular, slightly out of order across
 channels), periodic SENSOR_FAULT gaps on one node, heartbeats, and one
 single-sample spike for checking that plot decimation keeps narrow extrema.
 
@@ -38,17 +38,18 @@ FAST = [
     for axis in "XYZ"
 ]
 MEDIUM = [
-    ("temperature", "TEMP_BRAKE_FL", "degC"),
-    ("temperature", "TEMP_BRAKE_FR", "degC"),
-    ("temperature", "TEMP_BRAKE_BL", "degC"),
-    ("temperature", "TEMP_BRAKE_BR", "degC"),
-    ("temperature", "TEMP_CVT", "degC"),
+    ("corner_fl", "TEMP_BRAKE_FL", "degC"),
+    ("corner_fr", "TEMP_BRAKE_FR", "degC"),
+    ("corner_bl", "TEMP_BRAKE_BL", "degC"),
+    ("corner_br", "TEMP_BRAKE_BR", "degC"),
+    ("powertrain", "TEMP_CVT", "degC"),
+    ("powertrain", "FUEL_FLOW", "mL/min"),
     ("central", "GPS_LATITUDE", "deg*1e-7"),
     ("central", "GPS_LONGITUDE", "deg*1e-7"),
     ("central", "GPS_SPEED", "m/s"),
     ("central", "GPS_SATELLITES", "count"),
 ]
-SLOW = [("powertrain", "FUEL_LEVEL", "%"), ("central", "COCKPIT_BATTERY", "%")]
+SLOW = [("central", "COCKPIT_BATTERY", "%")]
 
 
 def _time(t_us: int) -> str:
@@ -77,7 +78,7 @@ def generate(path: Path, seconds: int) -> int:
         write = out.write
         write(HEADER)
         write("0.000000,format,,lbr_csv_version,1,,,,\n")
-        for name, value in (("protocol_version", 4), ("format_version", 1), ("reset_reason", 1)):
+        for name, value in (("protocol_version", 6), ("format_version", 1), ("reset_reason", 1)):
             write(f"{_time(START_US)},session,central,{name},{value},,,,\n")
         rows += 4
         spike_tick = (seconds * 100) // 2
@@ -115,7 +116,7 @@ def generate(path: Path, seconds: int) -> int:
                     "corner_fr",
                     "corner_bl",
                     "corner_br",
-                    "temperature",
+                    "powertrain",
                     "central",
                 ):
                     t = base + 950

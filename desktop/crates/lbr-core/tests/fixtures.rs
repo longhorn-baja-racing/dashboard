@@ -12,6 +12,9 @@ use lbr_core::session::ChannelKind;
 use lbr_core::{csv, json, stream};
 use serde_json::{json, Value};
 
+/// The current firmware fixtures (protocol 6).
+const V: &str = "v6";
+
 fn dir(version: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(version)
 }
@@ -54,7 +57,7 @@ fn assert_json_eq(got: &Value, want: &Value) {
 
 #[test]
 fn catalog_hash_matches_content() {
-    let cat = catalog("v5");
+    let cat = catalog(V);
     assert_eq!(cat.computed_hash(), cat.catalog_hash);
     for c in Catalog::bundled() {
         assert_eq!(c.computed_hash(), c.catalog_hash, "bundled catalog {}", c.catalog_hash);
@@ -62,23 +65,24 @@ fn catalog_hash_matches_content() {
 }
 
 #[test]
-fn samples() {
-    let cat = catalog("v5");
-    let data = read("v5", "samples.bin");
-    let samples: Vec<Value> =
-        data.chunks(20).map(|c| json::sample(&cat, &decode_sample(&cat, c).unwrap())).collect();
-    assert_json_eq(&json!({"record_size": 20, "samples": samples}), &expect("v5", "samples.json"));
+fn latest_bundled_catalog_is_the_fixtures_catalog() {
+    let latest = Catalog::latest();
+    assert_eq!(latest.catalog_hash, catalog(V).catalog_hash);
+    assert_eq!(latest.protocol_version, 6);
 }
 
 #[test]
-fn health() {
-    let h = decode_health(&read("v5", "health.bin")).unwrap();
-    assert_json_eq(&json!({"record_size": 97, "health": json::health(&h)}), &expect("v5", "health.json"));
-}
-
-#[test]
-fn can_capture() {
+fn protocol_5_logs_still_open() {
+    // A log written before the 2027 layout opens with its bundled catalog
+    // and exports exactly what that firmware's decoder wrote.
+    let data = read("v5", "session.lbr");
+    let s = lbr_core::load_log(&data, None, |_| {}, &AtomicBool::new(false)).unwrap();
+    assert_eq!(s.catalog.catalog_hash, 1222068407);
+    assert!(s.integrity.catalog_checked);
     let cat = catalog("v5");
+    assert_json_eq(&json::decode_log(&cat, &data), &expect("v5", "session.json"));
+    let want = String::from_utf8(read("v5", "session.csv")).unwrap();
+    assert_eq!(csv::export_csv(&cat, &data).unwrap(), want);
     let mut dec = BusDecoder::new();
     let frames: Vec<Value> = read("v5", "can_capture.bin")
         .chunks(22)
@@ -88,23 +92,49 @@ fn can_capture() {
 }
 
 #[test]
+fn samples() {
+    let cat = catalog(V);
+    let data = read(V, "samples.bin");
+    let samples: Vec<Value> =
+        data.chunks(20).map(|c| json::sample(&cat, &decode_sample(&cat, c).unwrap())).collect();
+    assert_json_eq(&json!({"record_size": 20, "samples": samples}), &expect(V, "samples.json"));
+}
+
+#[test]
+fn health() {
+    let h = decode_health(&read(V, "health.bin")).unwrap();
+    assert_json_eq(&json!({"record_size": 97, "health": json::health(&h)}), &expect(V, "health.json"));
+}
+
+#[test]
+fn can_capture() {
+    let cat = catalog(V);
+    let mut dec = BusDecoder::new();
+    let frames: Vec<Value> = read(V, "can_capture.bin")
+        .chunks(22)
+        .map(|c| json::can_frame(&cat, &decode_can_record(&cat, &mut dec, c).unwrap()))
+        .collect();
+    assert_json_eq(&json!({"record_size": 22, "frames": frames}), &expect(V, "can_capture.json"));
+}
+
+#[test]
 fn session_log() {
-    let cat = catalog("v5");
-    assert_json_eq(&json::decode_log(&cat, &read("v5", "session.lbr")), &expect("v5", "session.json"));
+    let cat = catalog(V);
+    assert_json_eq(&json::decode_log(&cat, &read(V, "session.lbr")), &expect(V, "session.json"));
 }
 
 #[test]
 fn usb_stream() {
-    let cat = catalog("v5");
-    let (packets, bad) = stream::decode_stream(&cat, &read("v5", "stream_usb.bin"));
-    assert_json_eq(&json::packets(&cat, &packets, bad), &expect("v5", "stream_usb.json"));
+    let cat = catalog(V);
+    let (packets, bad) = stream::decode_stream(&cat, &read(V, "stream_usb.bin"));
+    assert_json_eq(&json::packets(&cat, &packets, bad), &expect(V, "stream_usb.json"));
 }
 
 #[test]
 fn usb_stream_incremental_matches_whole() {
     // Byte-at-a-time feeding (as a serial port delivers) gives the same packets.
-    let cat = catalog("v5");
-    let data = read("v5", "stream_usb.bin");
+    let cat = catalog(V);
+    let data = read(V, "stream_usb.bin");
     let (whole, bad) = stream::decode_stream(&cat, &data);
     let mut s = stream::StreamDecoder::new();
     let mut got = Vec::new();
@@ -118,9 +148,9 @@ fn usb_stream_incremental_matches_whole() {
 
 #[test]
 fn csv_export_is_byte_exact() {
-    let cat = catalog("v5");
-    let got = csv::export_csv(&cat, &read("v5", "session.lbr")).unwrap();
-    let want = String::from_utf8(read("v5", "session.csv")).unwrap();
+    let cat = catalog(V);
+    let got = csv::export_csv(&cat, &read(V, "session.lbr")).unwrap();
+    let want = String::from_utf8(read(V, "session.csv")).unwrap();
     for (i, (a, b)) in got.lines().zip(want.lines()).enumerate() {
         assert_eq!(a, b, "line {}", i + 1);
     }
@@ -129,16 +159,17 @@ fn csv_export_is_byte_exact() {
 
 #[test]
 fn csv_export_refuses_wrong_catalog() {
-    let v4 = Catalog::bundled_with_hash(580578432).unwrap();
-    let err = csv::export_csv(&v4, &read("v5", "session.lbr")).unwrap_err();
+    let v5 = Catalog::bundled_with_hash(1222068407).unwrap();
+    let err = csv::export_csv(&v5, &read(V, "session.lbr")).unwrap_err();
     assert!(matches!(err, lbr_core::Error::CatalogMismatch { .. }));
 }
 
 #[test]
 fn session_store_from_log() {
-    let data = read("v5", "session.lbr");
+    let data = read(V, "session.lbr");
     let s = lbr_core::load_log(&data, None, |_| {}, &AtomicBool::new(false)).unwrap();
-    assert_eq!(s.catalog.catalog_hash, 1222068407);
+    assert_eq!(s.catalog.catalog_hash, 2463738625);
+    assert_eq!(s.catalog.protocol_version, 6);
     assert!(s.integrity.catalog_checked);
     assert_eq!(s.integrity.truncated_tail, 9);
     assert_eq!(s.integrity.dropped_records, 5);
@@ -146,7 +177,7 @@ fn session_store_from_log() {
     assert_eq!(meta.logger, "central");
     assert_eq!(meta.config[0], ("node".into(), "central".into()));
     // Every sample row of the reference CSV is in the store, value for value.
-    let csv_text = String::from_utf8(read("v5", "session.csv")).unwrap();
+    let csv_text = String::from_utf8(read(V, "session.csv")).unwrap();
     let mut checked = 0;
     for line in csv_text.lines().skip(1) {
         let cols: Vec<&str> = line.split(',').collect();
@@ -179,7 +210,7 @@ fn session_store_from_log() {
 
 #[test]
 fn damaged_logs_are_recovered() {
-    let data = read("v5", "session.lbr");
+    let data = read(V, "session.lbr");
     // Garbage in the middle: skipped and counted, later records still read.
     let mut bad = data.clone();
     for b in &mut bad[120..140] {
@@ -214,14 +245,14 @@ fn extended_log_matches_reference_decoder() {
     // Outputs, ticks, unknown and malformed records, garbage, time sync,
     // command, update and raw frames; expected files from lbr_decode.py
     // (tools/make_extended_fixture.py).
-    let cat = catalog("v5");
-    let data = read("v5", "extended.lbr");
+    let cat = catalog(V);
+    let data = read(V, "extended.lbr");
     assert_json_eq(
         &without_errors(json::decode_log(&cat, &data)),
-        &without_errors(expect("v5", "extended.json")),
+        &without_errors(expect(V, "extended.json")),
     );
     let got = csv::export_csv(&cat, &data).unwrap();
-    let want = String::from_utf8(read("v5", "extended.csv")).unwrap();
+    let want = String::from_utf8(read(V, "extended.csv")).unwrap();
     for (i, (a, b)) in got.lines().zip(want.lines()).enumerate() {
         assert_eq!(a, b, "line {}", i + 1);
     }
@@ -242,7 +273,7 @@ fn extended_log_matches_reference_decoder() {
 #[test]
 fn stream_sequences_are_tracked_per_sender() {
     // Two senders interleaved on one UDP port must not look like loss.
-    let cat = catalog("v5");
+    let cat = catalog(V);
     let pkt = |source: u8, seq: u32| lbr_core::synth::packet(4, source, seq, 5_000_000 + seq as u64 * 1000, &[]);
     let mut s = stream::StreamDecoder::new();
     for seq in 0..5 {
@@ -271,7 +302,7 @@ fn stream_sequences_are_tracked_per_sender() {
 
 #[test]
 fn byte_stream_gaps_are_losses_at_once() {
-    let cat = catalog("v5");
+    let cat = catalog(V);
     let frame = |seq: u32| lbr_core::synth::stream_frame(&lbr_core::synth::packet(1, 6, seq, 1_000_000 + seq as u64, &[]));
     let mut s = stream::StreamDecoder::new();
     let mut bytes = Vec::new();

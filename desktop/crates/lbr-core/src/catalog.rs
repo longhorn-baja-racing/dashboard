@@ -10,6 +10,7 @@ use crate::Error;
 
 /// Catalogs bundled with the app, one per firmware catalog hash.
 const BUNDLED: &[&str] = &[
+    include_str!("../catalogs/catalog-2463738625.json"),
     include_str!("../catalogs/catalog-1222068407.json"),
     include_str!("../catalogs/catalog-580578432.json"),
 ];
@@ -57,6 +58,9 @@ pub struct CanIds {
     pub update_data: u32,
     pub update_status_base: u32,
     pub can_node_max: u32,
+    /// CAN bit rate, bit/s (0 if the catalog does not say).
+    #[serde(default)]
+    pub bitrate: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]

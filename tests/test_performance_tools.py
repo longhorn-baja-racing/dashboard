@@ -53,8 +53,9 @@ def test_generator_is_deterministic_and_valid(smoke: Path, tmp_path: Path) -> No
     assert session.warnings == ()
     rates = {c.id: c.count for c in session.channels}
     assert rates["corner_fl.imu_fl_accel_x"] == 3000
-    assert rates["temperature.temp_cvt"] == 300
-    assert rates["powertrain.fuel_level"] == 30
+    assert rates["powertrain.temp_cvt"] == 300
+    assert rates["powertrain.fuel_flow"] == 300
+    assert rates["central.cockpit_battery"] == 30
     faulted = session.channel("corner_br.imu_br_gyro_z")
     assert faulted is not None and faulted.unavailable_reasons() == {"SENSOR_FAULT": 200}
 

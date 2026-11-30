@@ -35,8 +35,8 @@ or workload always produces the same data (fixed seed `27`).
 export:
 
 - 24 IMU signals at 100 Hz on four corner nodes
-- 9 temperature and GPS signals at 10 Hz
-- 2 signals at 1 Hz
+- 10 temperature, fuel flow and GPS signals at 10 Hz
+- 1 signal at 1 Hz
 - heartbeats for six nodes once a second
 - per-sample timing jitter, so timestamps are irregular and rows of different
   channels are slightly out of order

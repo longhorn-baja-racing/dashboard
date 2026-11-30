@@ -28,6 +28,18 @@ DURATION_S = 10
 FAULT_START_US = 5_000_000
 FAULT_END_US = 6_500_000
 LOSS_US = 8_200_000
+#: The corner hub whose brake temperature sensor fails for a while.
+FAULT_NODE = "corner_bl"
+#: Every node that sends a CAN heartbeat (the Central and the cockpit do not).
+SENSOR_NODES = (
+    "driver_input",
+    "powertrain",
+    "stress",
+    "corner_fl",
+    "corner_fr",
+    "corner_bl",
+    "corner_br",
+)
 
 
 def csv_time(t_us: int) -> str:
@@ -88,13 +100,13 @@ class Writer:
 
 def generate(path: Path) -> None:
     rng = random.Random(2026)
-    config = "node=central\nnode_id=6\ncan_bitrate=500000\n"
+    config = "node=central\nnode_id=6\ncan_bitrate=1000000\n"
     with path.open("w", newline="", encoding="ascii") as handle:
         w = Writer(handle)
         w.row(0, "format", "", "lbr_csv_version", 1)
         session = {
             "format_version": 1,
-            "protocol_version": 4,
+            "protocol_version": 6,
             "fw_version": 512,
             "catalog_hash": 2862307193,
             "config_crc": zlib.crc32(config.encode("ascii")),
@@ -129,7 +141,6 @@ def generate(path: Path) -> None:
             )
         w.row(START_US + 300_000, "event", "stress", "TIME_SYNCED", 0, "", "ok", 1, 1)
 
-        fuel = 92.0
         cvt_temp = 41.0
         brake_temp = [38.0, 39.0, 37.5]
         lat, lon = 302849870, -977354700
@@ -159,26 +170,26 @@ def generate(path: Path) -> None:
             # Chassis IMU, 100 Hz.
             ax = 0.06 * (gas - 50) - 0.12 * brake + rng.gauss(0, 0.25)
             ay = 0.12 * steer * (cvt / 2500.0) + rng.gauss(0, 0.25)
-            w.sample(t + 360, "imu", "IMU_CH_ACCEL_X", csv_f32(ax), "m/s^2", seq)
-            w.sample(t + 360, "imu", "IMU_CH_ACCEL_Y", csv_f32(ay), "m/s^2", seq)
+            w.sample(t + 360, "central", "IMU_CH_ACCEL_X", csv_f32(ax), "m/s^2", seq)
+            w.sample(t + 360, "central", "IMU_CH_ACCEL_Y", csv_f32(ay), "m/s^2", seq)
             w.frames += 4
 
             if tick % 10 == 0:
-                # Temperatures and GPS, 10 Hz.
+                # Fuel flow, temperatures and GPS, 10 Hz. Each corner hub sends its
+                # own brake temperature; the CVT temperature comes from powertrain.
+                flow = max(0.0, 12.0 + 0.5 * gas + rng.gauss(0, 0.8))
+                w.sample(t + 470, "powertrain", "FUEL_FLOW", csv_f32(flow), "mL/min", seq)
                 cvt_temp += 0.04 + 0.0004 * gas
-                w.sample(t + 480, "temperature", "TEMP_CVT", csv_f32(cvt_temp), "degC", seq)
-                for corner, name in enumerate(("TEMP_BRAKE_FL", "TEMP_BRAKE_FR", "TEMP_BRAKE_BL")):
+                w.sample(t + 480, "powertrain", "TEMP_CVT", csv_f32(cvt_temp), "degC", seq)
+                for corner, node in enumerate(("corner_fl", "corner_fr", "corner_bl")):
+                    name = f"TEMP_BRAKE_{node[-2:].upper()}"
                     brake_temp[corner] += 0.02 * brake - 0.03
-                    if name == "TEMP_BRAKE_BL" and FAULT_START_US <= t < FAULT_END_US:
-                        w.sample(
-                            t + 480, "temperature", name, "", "degC", seq, status="SENSOR_FAULT"
-                        )
+                    if node == FAULT_NODE and FAULT_START_US <= t < FAULT_END_US:
+                        w.sample(t + 480, node, name, "", "degC", seq, status="SENSOR_FAULT")
                     else:
-                        w.sample(
-                            t + 480, "temperature", name, csv_f32(brake_temp[corner]), "degC", seq
-                        )
+                        w.sample(t + 480, node, name, csv_f32(brake_temp[corner]), "degC", seq)
                 w.sample(
-                    t + 480, "temperature", "TEMP_BRAKE_BR", "", "degC", seq, status="NOT_FITTED"
+                    t + 480, "corner_br", "TEMP_BRAKE_BR", "", "degC", seq, status="NOT_FITTED"
                 )
                 speed = cvt / 220.0
                 course = (90 + seconds * 12) % 360
@@ -189,14 +200,12 @@ def generate(path: Path) -> None:
                 w.sample(t + 620, "central", "GPS_SPEED", csv_f32(speed), "m/s", seq)
                 w.sample(t + 620, "central", "GPS_FIX", 3, "", seq)
                 w.sample(t + 620, "central", "GPS_SATELLITES", 10 + (tick // 300) % 2, "count", seq)
-                w.frames += 5
+                w.frames += 9
 
             if tick % 100 == 0:
-                # Fuel and heartbeats, 1 Hz.
-                fuel -= 0.15
-                w.sample(t + 700, "powertrain", "FUEL_LEVEL", csv_f32(fuel), "%", seq)
-                for node in ("driver_input", "powertrain", "imu", "temperature", "stress"):
-                    faulted = node == "temperature" and FAULT_START_US <= t < FAULT_END_US
+                # Heartbeats, 1 Hz.
+                for node in SENSOR_NODES:
+                    faulted = node == FAULT_NODE and FAULT_START_US <= t < FAULT_END_US
                     w.row(t + 800, "heartbeat", node, "state", 2 if faulted else 1)
                     w.row(
                         t + 800,
@@ -207,17 +216,13 @@ def generate(path: Path) -> None:
                         "bitmask",
                         "SENSOR" if faulted else "ok",
                     )
-                w.frames += 6
+                w.frames += len(SENSOR_NODES)
 
             if t == FAULT_START_US:
-                w.row(
-                    t + 900, "fault", "temperature", "SENSOR_INIT_FAIL", 2, "", "ok", 1, events_seq
-                )
+                w.row(t + 900, "fault", FAULT_NODE, "SENSOR_INIT_FAIL", 2, "", "ok", 1, events_seq)
                 events_seq += 1
             if t == FAULT_END_US:
-                w.row(
-                    t + 900, "event", "temperature", "SENSOR_RECOVERED", 2, "", "ok", 1, events_seq
-                )
+                w.row(t + 900, "event", FAULT_NODE, "SENSOR_RECOVERED", 2, "", "ok", 1, events_seq)
                 events_seq += 1
 
         end_us = START_US + DURATION_S * 1_000_000 + 1_000

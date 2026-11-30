@@ -557,7 +557,7 @@ export default function App() {
           <span>No session</span>
         )}
         <span className="statusbar-spacer" />
-        <span className="muted">Protocol v{summary?.protocol_version ?? 5}</span>
+        <span className="muted">Protocol v{summary?.protocol_version ?? 6}</span>
       </footer>
 
       {loading && (

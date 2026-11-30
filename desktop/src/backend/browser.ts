@@ -88,9 +88,11 @@ function makeChannels(seconds: number): FakeChannel[] {
     channel("powertrain", "CVT_RPM", "rpm", "numeric", 100, seconds, (t) => speed(t) * 380),
     channel("driver_input", "GAS_PEDAL", "%", "numeric", 100, seconds, (t) => Math.max(0, 50 + 50 * Math.sin(t / 6))),
     channel("driver_input", "BRAKE_PEDAL", "%", "numeric", 100, seconds, (t) => Math.max(0, -60 * Math.sin(t / 6) - 20)),
-    channel("imu", "IMU_CH_ACCEL_Z", "m/s^2", "numeric", 100, seconds, (t) => 9.81 + 2 * Math.sin(t * 9) * Math.random()),
-    channel("temperature", "TEMP_CVT", "degC", "numeric", 10, seconds, (t) => 35 + 40 * (1 - Math.exp(-t / 200))),
+    channel("central", "IMU_CH_ACCEL_Z", "m/s^2", "numeric", 100, seconds, (t) => 9.81 + 2 * Math.sin(t * 9) * Math.random()),
+    channel("powertrain", "TEMP_CVT", "degC", "numeric", 10, seconds, (t) => 35 + 40 * (1 - Math.exp(-t / 200))),
     channel("central", "GPS_SPEED", "m/s", "numeric", 10, seconds, speed),
+    channel("powertrain", "FUEL_FLOW", "mL/min", "numeric", 10, seconds, (t) => 6 + 16 * Math.max(0, Math.sin(t / 6)) + noise()),
+    channel("corner_fl", "WHEEL_SPEED_FL", "rpm", "numeric", 100, seconds, (t) => (speed(t) * 60) / (2 * Math.PI * 0.29)),
     channel("central", "COCKPIT_LINK", "", "boolean", 1, seconds, (t) => (t % 50 < 45 ? 1 : 0)),
   ];
   // A gap of unavailable samples, as a real sensor fault would leave.
@@ -168,7 +170,7 @@ export class BrowserBackend implements Backend {
       link: null,
       revision: this.revision,
       catalog_hash: 0,
-      protocol_version: 5,
+      protocol_version: 6,
       sample_count: this.chans.reduce((n, c) => n + this.visibleT(c).length, 0),
     };
   }

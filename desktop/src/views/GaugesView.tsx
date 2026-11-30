@@ -11,14 +11,14 @@ export const GAUGE_SLOTS: SlotDef[] = [
   { key: "cvt", label: "CVT RPM", group: "Powertrain", match: [/\/CVT_RPM$/] },
   { key: "ratio", label: "CVT ratio", group: "Powertrain", match: [/output\/CVT\/Ratio$/] },
   { key: "speed", label: "Speed", group: "Powertrain", match: [/output\/Vehicle\/SpeedKph$/, /\/GPS_SPEED$/] },
-  { key: "fuel", label: "Fuel", group: "Powertrain", match: [/\/FUEL_LEVEL$/] },
+  { key: "fuel", label: "Fuel flow", group: "Powertrain", match: [/\/FUEL_FLOW$/] },
   { key: "gas", label: "Gas pedal", group: "Driver", match: [/\/GAS_PEDAL$/] },
   { key: "brake", label: "Brake pedal", group: "Driver", match: [/\/BRAKE_PEDAL$/] },
   { key: "steer", label: "Steering", group: "Driver", match: [/\/STEERING_ANGLE$/] },
   { key: "cvt_temp", label: "CVT temp", group: "Temperatures", match: [/\/TEMP_CVT$/] },
   ...["FL", "FR", "BL", "BR"].map((c) => ({ key: `brake_${c}`, label: `Brake ${c}`, group: "Temperatures", match: [new RegExp(`/TEMP_BRAKE_${c}$`)] })),
-  ...["FL", "FR", "BL", "BR"].map((c) => ({ key: `bat_${c}`, label: `${c} hub battery`, group: "Batteries", match: [new RegExp(`/CORNER_${c}_BATTERY$`)] })),
-  { key: "bat_cockpit", label: "Cockpit battery", group: "Batteries", match: [/\/COCKPIT_BATTERY$/] },
+  ...["FL", "FR", "BL", "BR"].map((c) => ({ key: `wheel_${c}`, label: `${c} wheel speed`, group: "Wheels", match: [new RegExp(`/WHEEL_SPEED_${c}$`)] })),
+  { key: "bat_cockpit", label: "Cockpit battery", group: "Battery", match: [/\/COCKPIT_BATTERY$/] },
 ];
 
 function Dial({ label, value, unit, min, max, redline, decimals = 0 }: { label: string; value: number | null; unit: string; min: number; max: number; redline?: number; decimals?: number }) {
@@ -111,7 +111,7 @@ export function GaugesView(props: ViewProps) {
           <div className="gauge-card">
             <h3>Powertrain</h3>
             <Bar label="CVT ratio" value={v("ratio")} unit="" min={0} max={4} />
-            <Bar label="Fuel" value={v("fuel")} unit="%" min={0} max={100} warnBelow={15} />
+            <Bar label="Fuel flow" value={v("fuel")} unit={unit("fuel", "mL/min")} min={0} max={60} />
             <Bar label="CVT temp" value={v("cvt_temp")} unit="degC" min={0} max={130} warnAbove={90} />
           </div>
           <div className="gauge-card">
@@ -130,10 +130,11 @@ export function GaugesView(props: ViewProps) {
             </div>
           </div>
           <div className="gauge-card">
-            <h3>Batteries</h3>
+            <h3>Wheels</h3>
             {["FL", "FR", "BL", "BR"].map((c) => (
-              <Bar key={c} label={`${c} hub`} value={v(`bat_${c}`)} unit="%" min={0} max={100} warnBelow={20} />
+              <Bar key={c} label={c} value={v(`wheel_${c}`)} unit={unit(`wheel_${c}`, "rpm")} min={0} max={800} />
             ))}
+            <h3>Battery</h3>
             <Bar label="Cockpit" value={v("bat_cockpit")} unit="%" min={0} max={100} warnBelow={20} />
           </div>
         </div>

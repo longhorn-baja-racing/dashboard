@@ -1,7 +1,7 @@
 """Firmware live-link framing: COBS frames carrying CRC-checked transport packets.
 
 The format is the firmware's ``docs/protocol.md`` ("Transport packets",
-protocol version 4) and is pinned by its ``dev/tests/fixtures/stream_usb.bin``.
+protocol version 6) and is pinned by its ``dev/tests/fixtures/stream_usb.bin``.
 USB and WiFi are byte streams: every packet is COBS-encoded and followed by a
 ``0x00`` delimiter, so a receiver splits at ``0x00`` and resynchronizes after
 any corruption (boot ROM text and panic output are simply rejected frames)::

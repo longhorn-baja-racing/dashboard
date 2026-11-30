@@ -1,17 +1,17 @@
 t_s,kind,node,name,value,unit,status,synced,seq
 0.000000,format,,lbr_csv_version,1,,,,
 1.500000,session,central,format_version,1,,,,
-1.500000,session,central,protocol_version,4,,,,
+1.500000,session,central,protocol_version,6,,,,
 1.500000,session,central,fw_version,512,,,,
-1.500000,session,central,catalog_hash,580578432,,,,
-1.500000,session,central,config_crc,777070580,,,,
+1.500000,session,central,catalog_hash,2463738625,,,,
+1.500000,session,central,config_crc,701149490,,,,
 1.500000,session,central,reset_reason,5,,,,
 1.500000,session,central,boot_count,42,,,,
 1.500000,session,central,start_time_us,1500000,,,,
 1.500000,config,central,node,central,,,,
 1.500000,config,central,node_id,6,,,,
-1.500000,config,central,can_bitrate,500000,,,,
-1.000000,sample,imu,IMU_CH_ACCEL_Z,-9.80665,m/s^2,ok,1,0
+1.500000,config,central,can_bitrate,1000000,,,,
+1.000000,sample,central,IMU_CH_ACCEL_Z,-9.80665,m/s^2,ok,1,0
 1.000100,sample,central,GPS_LATITUDE,302849870,deg*1e-7,ok,1,1
 1.000200,sample,central,GPS_SATELLITES,11,count,ok,1,2
 50.331148,heartbeat,driver_input,state,1,,,,
@@ -59,7 +59,7 @@ t_s,kind,node,name,value,unit,status,synced,seq
 2.500000,text,central,text,"I (2500) central: fixture ""text"" record",,,,
 2.000000,sample,central,COCKPIT_LINK,1,,ok,1,4294967295
 2.000300,sample,central,GPS_FIX,3,,ok,1,3
-3.000000,sample,temperature,TEMP_CVT,,degC,NOT_FITTED,1,7
+3.000000,sample,powertrain,TEMP_CVT,,degC,NOT_FITTED,1,7
 4.000000,fault,central,NODE_LOST,5,,ok,1,0
 20015998.343868,sample,stress,STRESS_3,412.5,ue,ok,0,123456
 9.000000,end,central,records_written,18,,,,

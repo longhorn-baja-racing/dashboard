@@ -1,6 +1,7 @@
 //! A rough estimate of the terrain the car drove over, for the 3D view.
 //!
-//! - Path: speed integrated along the chassis yaw (dead reckoning; it drifts
+//! - Path: speed (GPS, the car logic's vehicle speed, or a front wheel
+//!   speed) integrated along the chassis yaw (dead reckoning; it drifts
 //!   over minutes but is good over the tens of meters the view shows).
 //! - Grade: the chassis pitch, low-passed so braking dive and squat mostly
 //!   drop out, turns distance into elevation.
@@ -81,11 +82,20 @@ fn seek(ts: &[i64], p: &mut usize, t: i64) -> Option<usize> {
     (ts.get(*p).is_some_and(|&x| x <= t)).then_some(*p)
 }
 
-/// The best speed signal in a session, with its factor to m/s.
+/// Tire radius assumed to turn a wheel speed in rpm into m/s (the catalog
+/// has no wheel size); only used when there is no GPS or logic speed.
+const WHEEL_RADIUS_M: f64 = 0.29;
+
+/// The best speed signal in a session, with its factor to m/s: GPS speed,
+/// then the car logic's vehicle speed, then a front (undriven, so least
+/// slipping) wheel speed.
 pub fn speed_channel(s: &Session) -> Option<(usize, f64)> {
+    let wheel = WHEEL_RADIUS_M * std::f64::consts::TAU / 60.0;
     find(s, |m| m.name == "GPS_SPEED")
         .map(|i| (i, if s.channels[i].meta.unit == "km/h" { 1.0 / 3.6 } else { 1.0 }))
         .or_else(|| find(s, |m| m.id.ends_with("output/Vehicle/SpeedKph")).map(|i| (i, 1.0 / 3.6)))
+        .or_else(|| find(s, |m| m.name == "WHEEL_SPEED_FL" && m.unit == "rpm").map(|i| (i, wheel)))
+        .or_else(|| find(s, |m| m.name == "WHEEL_SPEED_FR" && m.unit == "rpm").map(|i| (i, wheel)))
 }
 
 impl Terrain {

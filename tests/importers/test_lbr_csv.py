@@ -38,7 +38,7 @@ def write(tmp_path: Path, *rows: str, name: str = "log.csv") -> Path:
 
 def minimal(tmp_path: Path, *rows: str) -> Path:
     tail = [
-        "1.000000,session,central,protocol_version,4,,,,",
+        "1.000000,session,central,protocol_version,6,,,,",
         "9.000000,end,central,records_written,1,,,,",
         "9.000000,integrity,central,records,1,,,,",
     ]
@@ -54,7 +54,7 @@ def read(path: Path):
 
 def test_fixture_is_the_pinned_firmware_file() -> None:
     digest = hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
-    assert digest == "555eca81fe69fc92a006e23787a702cebd628fefcb0b88fa199b7874831f1202"
+    assert digest == "4eda00e840c3ce4b98b0920ed10b426a3acd03ca31b8e437fe619a635e0e4388"
 
 
 def test_fixture_session_metadata() -> None:
@@ -64,15 +64,15 @@ def test_fixture_session_metadata() -> None:
     assert session.logger == "central"
     assert dict(session.session) == {
         "format_version": "1",
-        "protocol_version": "4",
+        "protocol_version": "6",
         "fw_version": "512",
-        "catalog_hash": "580578432",
-        "config_crc": "777070580",
+        "catalog_hash": "2463738625",
+        "config_crc": "701149490",
         "reset_reason": "5",
         "boot_count": "42",
         "start_time_us": "1500000",
     }
-    assert session.config == (("node", "central"), ("node_id", "6"), ("can_bitrate", "500000"))
+    assert session.config == (("node", "central"), ("node_id", "6"), ("can_bitrate", "1000000"))
     assert dict(session.integrity) == {
         "records": 18,
         "corrupt_regions": 0,
@@ -122,12 +122,12 @@ def test_every_fixture_value_and_time_matches_the_file_exactly() -> None:
 
 def test_fixture_specific_samples() -> None:
     session = read(FIXTURE)
-    accel = session.channel("imu.imu_ch_accel_z")
+    accel = session.channel("central.imu_ch_accel_z")
     assert accel is not None and accel.unit == "m/s^2"
     assert accel.times_us.tolist() == [1_000_000] and accel.values.tolist() == [-9.80665]
     link = session.channel("central.cockpit_link")
     assert link is not None and link.seq.tolist() == [4294967295]
-    cvt = session.channel("temperature.temp_cvt")
+    cvt = session.channel("powertrain.temp_cvt")
     assert cvt is not None and cvt.available_count == 0
     assert cvt.unavailable_reasons() == {"NOT_FITTED": 1}
     stress = session.channel("stress.stress_3.node-clock")
@@ -157,9 +157,8 @@ def test_fixture_channels_are_grouped_by_node() -> None:
         "corner_br",
         "corner_fl",
         "driver_input",
-        "imu",
+        "powertrain",
         "stress",
-        "temperature",
     )
     kinds = [c.key.kind for c in session.channels if c.key.node == "driver_input"]
     assert kinds == ["sample", "sample", "sample", "heartbeat", "heartbeat"]
@@ -493,10 +492,10 @@ def test_demo_session_is_a_valid_export_with_realistic_problems() -> None:
     gas = session.channel("driver_input.gas_pedal")
     assert gas is not None and gas.count == 998 and gas.available_count == 998
     assert np.all(np.diff(gas.times_us) > 0)
-    br = session.channel("temperature.temp_brake_br")
+    br = session.channel("corner_br.temp_brake_br")
     assert br is not None and br.available_count == 0
     assert br.unavailable_reasons() == {"NOT_FITTED": 100}
-    bl = session.channel("temperature.temp_brake_bl")
+    bl = session.channel("corner_bl.temp_brake_bl")
     assert bl is not None and bl.unavailable_reasons() == {"SENSOR_FAULT": 15}
     assert session.channel("stress.stress_1.node-clock") is not None
     assert [e.kind for e in session.events].count("fault") == 1

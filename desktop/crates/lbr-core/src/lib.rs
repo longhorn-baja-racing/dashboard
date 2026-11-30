@@ -1,5 +1,5 @@
 //! Longhorn Baja Racing telemetry core: decodes firmware `.lbrlog` session
-//! logs and live link streams (protocol versions 4 and 5) into a columnar
+//! logs and live link streams (protocol versions 4 to 6) into a columnar
 //! session store the desktop app plots.
 //!
 //! The decoders follow the firmware's reference decoder

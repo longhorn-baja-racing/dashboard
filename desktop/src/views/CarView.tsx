@@ -1,6 +1,6 @@
 // 3D car: body attitude, steering, per-wheel acceleration vectors, hub
-// articulation, suspension travel (when a travel sensor exists) and brake
-// temperature, all at the replay/hover time.
+// articulation, suspension travel (from each corner's shock position
+// sensor, when assigned) and brake temperature, all at the replay/hover time.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { displayUnit, formatValue } from "../lib/format";
@@ -26,7 +26,7 @@ export const CAR_SLOTS: SlotDef[] = [
     const lc = c.toLowerCase();
     const g = `${c} corner`;
     return [
-      { key: `travel_${c}`, label: "Travel", group: g, match: [new RegExp(`(TRAVEL|SHOCK|SUSP|DAMPER)[^/]*${c}`, "i"), new RegExp(`${c}[^/]*(TRAVEL|SHOCK|SUSP|DAMPER)`, "i")], hint: "Suspension travel, mm, compression positive. No travel sensor is in the catalog yet." },
+      { key: `travel_${c}`, label: "Travel", group: g, match: [new RegExp(`(TRAVEL|SHOCK|SUSP|DAMPER)[^/]*${c}`, "i"), new RegExp(`${c}[^/]*(TRAVEL|SHOCK|SUSP|DAMPER)`, "i")], hint: "Suspension travel, compression positive: the corner's shock position (SHOCK_POS), shown in mm. A signal in meters is converted." },
       { key: `art_${c}`, label: "Articulation", group: g, match: [new RegExp(`^derived/corner_${lc}/roll_rel$`)], hint: "Hub roll relative to the chassis (estimate from the IMUs)" },
       { key: `ax_${c}`, label: "Hub accel X", group: g, match: [new RegExp(`/IMU_${c}_ACCEL_X$`)] },
       { key: `ay_${c}`, label: "Hub accel Y", group: g, match: [new RegExp(`/IMU_${c}_ACCEL_Y$`)] },
@@ -37,6 +37,13 @@ export const CAR_SLOTS: SlotDef[] = [
 ];
 
 const G = 9.80665;
+
+/** Factor that turns a travel signal in `unit` into millimeters. */
+function mmFactor(unit: string | undefined): number {
+  if (unit === "m" || unit === "meter") return 1000;
+  if (unit === "cm") return 10;
+  return 1;
+}
 
 /** derived/terrain/* (lbr-core terrain.rs), in this order. */
 const TERRAIN = ["x", "y", "z", "heading", "distance", "bump_left", "bump_right"].map((k) => `derived/terrain/${k}`);
@@ -51,6 +58,10 @@ interface Stretch {
   z: Float64Array;
   bumpL: Float64Array;
   bumpR: Float64Array;
+}
+
+function scale(v: number | null, f: number | undefined): number | null {
+  return v === null ? null : v * (f ?? 1);
 }
 
 /** Linear interpolation of `v` at `x` over ascending `xs`. */
@@ -85,9 +96,18 @@ export function CarView(props: ViewProps) {
   // of terrain, so each frame samples memory instead of asking the backend.
   const poseCache = useMemo(() => new SeriesCache(3e6, 6e6, 1500), []);
   const terrainCache = useMemo(() => new SeriesCache(15e6, 20e6, 1400), []);
-  const live = useRef({ slots, revision, hasTerrain });
+  // Travel is drawn in mm; the shock position sensors report meters.
+  const travelMm = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const c of CORNERS) {
+      const id = slots[`travel_${c}`];
+      out[`travel_${c}`] = mmFactor(id ? channelMap.get(id)?.unit : undefined);
+    }
+    return out;
+  }, [slots, channelMap]);
+  const live = useRef({ slots, revision, hasTerrain, travelMm });
   const redraw = useRef<() => void>(() => {});
-  live.current = { slots, revision, hasTerrain };
+  live.current = { slots, revision, hasTerrain, travelMm };
 
   // First open: fill the slots from the catalog.
   useEffect(() => {
@@ -144,7 +164,7 @@ export function CarView(props: ViewProps) {
 
     const draw = () => {
       frame = 0;
-      const { slots: sl, revision: rev, hasTerrain: ht } = live.current;
+      const { slots: sl, revision: rev, hasTerrain: ht, travelMm: mm } = live.current;
       const t = readoutTime(time.get());
       if (t === null) return;
       poseCache.ensure(t, rev);
@@ -181,7 +201,7 @@ export function CarView(props: ViewProps) {
       const corners = {} as Pose["corners"];
       for (const c of CORNERS) {
         corners[c] = {
-          travel: smooth(`travel_${c}`),
+          travel: scale(smooth(`travel_${c}`), mm[`travel_${c}`]),
           art: smooth(`art_${c}`),
           ax: smooth(`ax_${c}`),
           ay: smooth(`ay_${c}`),
@@ -213,7 +233,8 @@ export function CarView(props: ViewProps) {
         for (const k of Object.keys(sl)) {
           const id = sl[k];
           const v = at(k);
-          values[k] = v;
+          values[k] = k in mm ? scale(v, mm[k]) : v;
+          // The slot panel shows the signal in its own unit.
           if (id) readouts.set(id, { id, t_us: t, value: v, label: null, available: v !== null });
         }
         setHud({ values, readouts, terrain: !!stretch });
@@ -292,7 +313,7 @@ export function CarView(props: ViewProps) {
           <div className="hud-note">
             {hud.terrain
               ? "Ground is a rough estimate: path from speed and yaw, slope from pitch, bumps from the front hub accelerometers."
-              : "No terrain estimate (needs the chassis IMU and a speed signal)."}{" "}
+              : "No terrain estimate (needs the chassis attitude, from the orientation quaternion or IMU, and a speed signal)."}{" "}
             Attitude assumes sensor X forward, Y left, Z up.
           </div>
         </div>

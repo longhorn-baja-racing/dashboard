@@ -25,7 +25,7 @@ from lbr_dashboard.core import (
     SourceEventKind,
     SourceState,
 )
-from lbr_dashboard.importers.lbrlog import LbrlogError
+from lbr_dashboard.importers.lbrlog import PROTOCOL_VERSION, LbrlogError
 from lbr_dashboard.importers.lbrlog_source import prepare_lbrlog
 
 from .checks import (
@@ -55,7 +55,7 @@ HEALTH_FIELDS = (
 ).split()
 SHARED = "lbr_central_us"
 LOSS = next(r for r in DECODE["records"] if r["type"] == "LOSS")
-END_OF_RECORDS = 688
+END_OF_RECORDS = 689
 
 
 def clean_log() -> bytes:
@@ -253,7 +253,7 @@ def test_damaged_log_reports_what_was_skipped_then_replays_every_good_record(
     assert len(errors) == 1 and errors[0] is not None and errors[0].recoverable
     message = errors[0].message
     assert f"skipped 30 corrupt bytes in 1 region(s) at offset {gps['offset']}" in message
-    assert "9-byte incomplete record at the end (offset 688)" in message
+    assert "9-byte incomplete record at the end (offset 689)" in message
     assert "dropped 5 record(s)" in message
     assert errors[0].context["regions"] == ((gps["offset"], 30),)
     first_record = next(i for i, e in enumerate(events) if e.kind is SourceEventKind.RECORD)
@@ -284,7 +284,17 @@ def f32(value: float) -> float:
 def long_log(frames: int) -> bytes:
     config = b"node=central\n"
     fixed = struct.pack(
-        "<HHIIIBBHIQ", 1, 4, 512, CATALOG["catalog_hash"], zlib.crc32(config), 6, 1, 0, 1, 0
+        "<HHIIIBBHIQ",
+        1,
+        PROTOCOL_VERSION,
+        512,
+        CATALOG["catalog_hash"],
+        zlib.crc32(config),
+        6,
+        1,
+        0,
+        1,
+        0,
     )
     parts = [record(0x01, fixed + config)]
     parts.append(record(0x04, struct.pack("<QIBB", 50, 0x703, 0, 2) + b"\x01\x00" + b"\0" * 6))
@@ -371,7 +381,7 @@ def test_cancelled_open_and_start_publish_no_records(tmp_path: Path) -> None:
 def test_preparation_refusals_are_actionable(tmp_path: Path) -> None:
     newer = bytearray(clean_log())
     newer[6:8] = struct.pack("<H", 2)  # SESSION format_version
-    newer[84 - 4 : 84] = struct.pack("<I", zlib.crc32(bytes(newer[2 : 84 - 4])))
+    newer[85 - 4 : 85] = struct.pack("<I", zlib.crc32(bytes(newer[2 : 85 - 4])))
     with pytest.raises(LbrlogError, match="format version 2"):
         prepare_lbrlog(write(tmp_path, bytes(newer), "newer.lbrlog"), CancellationToken())
     with pytest.raises(LbrlogError, match="holds 49 readings; the replay source keeps at most 10"):
@@ -390,13 +400,23 @@ def test_preparation_refusals_are_actionable(tmp_path: Path) -> None:
 def test_non_finite_readings_outputs_and_id_collisions(tmp_path: Path) -> None:
     config = b"node=central\n"
     fixed = struct.pack(
-        "<HHIIIBBHIQ", 1, 4, 512, CATALOG["catalog_hash"], zlib.crc32(config), 6, 1, 0, 1, 0
+        "<HHIIIBBHIQ",
+        1,
+        PROTOCOL_VERSION,
+        512,
+        CATALOG["catalog_hash"],
+        zlib.crc32(config),
+        6,
+        1,
+        0,
+        1,
+        0,
     )
     nan = struct.unpack("<I", struct.pack("<f", float("inf")))[0]
     data = b"".join(
         [
             record(0x01, fixed + config),
-            record(0x02, struct.pack("<HBBIQI", 0x0504, 4, 0x31, 1, 1_000, nan)),
+            record(0x02, struct.pack("<HBBIQI", 0x0504, 2, 0x31, 1, 1_000, nan)),
             record(0x20, struct.pack("<HBB", 1, 1, 6) + b"CVT/Ratio"),
             record(0x20, struct.pack("<HBB", 2, 4, 0) + b"Cvt/Ratio"),
             record(0x21, struct.pack("<QHBI", 2_000, 1, 0, 0x40200000)),
@@ -411,11 +431,11 @@ def test_non_finite_readings_outputs_and_id_collisions(tmp_path: Path) -> None:
     for identifier, sample in prepared.records():
         delivered.setdefault(identifier, []).append(sample)
     assert set(samples) == {
-        "temperature.temp_cvt",
+        "powertrain.temp_cvt",
         "central.output.cvt.ratio",
         "central.output.cvt.ratio-2",
     }
-    infinite = delivered["temperature.temp_cvt"][0]
+    infinite = delivered["powertrain.temp_cvt"][0]
     assert not infinite.available and infinite.value is None
     assert infinite.quality == "non_finite" and infinite.extra["reading"] == "inf"
     ratio = delivered["central.output.cvt.ratio"]

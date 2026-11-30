@@ -29,7 +29,7 @@ window closes.
 
 ## File format
 
-The file is a firmware log (format version 1, protocol version 4,
+The file is a firmware log (format version 1, protocol version 6,
 `docs/protocol.md` "Log format") written by the dashboard:
 
 | Record | Contents |

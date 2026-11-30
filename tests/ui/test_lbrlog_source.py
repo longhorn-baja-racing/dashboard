@@ -71,14 +71,14 @@ def test_firmware_log_opens_from_the_picker_and_reports_damage(
     assert "*.lbrlog" in filters[0]
     brake = snapshot.series["driver_input.brake_pedal"]
     assert [(r.sample.timestamp_ns, r.sample.value) for r in brake] == [(50_330_000_000, 12.5)]
-    temp = snapshot.series["temperature.temp_cvt"][0].sample
+    temp = snapshot.series["powertrain.temp_cvt"][0].sample
     assert (temp.available, temp.value, temp.quality) == (False, None, "NOT_FITTED")
     assert snapshot.series["stress.stress_3.node-clock"][0].sample.timestamp_domain == (
         "lbr_node_clock.stress"
     )
     status = window.source_picker.status.text()
     assert "Firmware log (.lbrlog)" in status and "ended" in status
-    assert "Log read with problems" in status and "(offset 688)" in status
+    assert "Log read with problems" in status and "(offset 689)" in status
     assert "dropped 5 record(s)" in status
     owner.select_signal("driver_input.brake_pedal")
     plot = window.right_panel.plot_widget.getPlotItem()
@@ -94,9 +94,9 @@ def test_unreadable_log_is_refused_and_previous_readings_remain(picker, qtbot, t
     owner.open_file("lbrlog", good)
     wait_done(qtbot, owner)
     session = owner.session
-    newer = bytearray(GOLDEN[:84])
+    newer = bytearray(GOLDEN[:85])
     newer[6:8] = struct.pack("<H", 2)
-    newer[80:84] = struct.pack("<I", zlib.crc32(bytes(newer[2:80])))
+    newer[81:85] = struct.pack("<I", zlib.crc32(bytes(newer[2:81])))
     bad = tmp_path / "newer.lbrlog"
     bad.write_bytes(bytes(newer))
     owner.open_file("lbrlog", bad)

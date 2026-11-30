@@ -54,8 +54,8 @@ def test_firmware_fixture_opens_in_the_session_view(window: MainWindow) -> None:
     view = view_of(window)
     assert window.pages.currentWidget() is view
     assert window.windowTitle() == "LBR Dashboard - session.csv"
-    assert view.browser.tree.topLevelItemCount() == 7
-    assert view.browser.summary.text() == "47 channels from 7 nodes (1 on node clocks)"
+    assert view.browser.tree.topLevelItemCount() == 6
+    assert view.browser.summary.text() == "47 channels from 6 nodes (1 on node clocks)"
     assert view.tabs.tabText(2) == "Session (4 warnings)" and view.tabs.currentIndex() == 2
     assert "BROWNOUT" in view.warnings.text()
     fields = {
@@ -63,7 +63,7 @@ def test_firmware_fixture_opens_in_the_session_view(window: MainWindow) -> None:
         for row in range(view.session_table.rowCount())
     }
     assert fields["session.reset_reason"] == "5 (BROWNOUT)"
-    assert fields["config.can_bitrate"] == "500000"
+    assert fields["config.can_bitrate"] == "1000000"
     assert fields["integrity.truncated_tail"] == "9"
     assert view.tabs.tabText(1) == "Events (3)"
     assert table_text(view.events_table, 2, 3) == "NODE_LOST"
@@ -74,7 +74,7 @@ def test_clean_session_shows_no_warnings(window: MainWindow, tmp_path: Path) -> 
     path.write_text(
         "t_s,kind,node,name,value,unit,status,synced,seq\n"
         "0.000000,format,,lbr_csv_version,1,,,,\n"
-        "1.000000,session,central,protocol_version,4,,,,\n"
+        "1.000000,session,central,protocol_version,6,,,,\n"
         "1.000000,config,central,,orphan line,,,,\n"
         "1.000000,sample,imu,X,1,,ok,1,1\n"
         "2.000000,end,central,records_written,1,,,,\n"
@@ -127,29 +127,29 @@ def test_cancelled_import_changes_nothing(
 def test_checking_signals_plots_them_on_the_shared_clock(window: MainWindow) -> None:
     window.load_csv(DEMO)
     view = view_of(window)
-    check(view, "driver_input.gas_pedal", "temperature.temp_brake_bl")
+    check(view, "driver_input.gas_pedal", "corner_bl.temp_brake_bl")
     plot = view.plot
-    assert list(plot.curves) == ["driver_input.gas_pedal", "temperature.temp_brake_bl"]
+    assert list(plot.curves) == ["corner_bl.temp_brake_bl", "driver_input.gas_pedal"]
     gas = plot.curves["driver_input.gas_pedal"]
     xs, ys = gas.getData()
     assert xs is not None and ys is not None and len(xs) == 998
     assert xs[0] == pytest.approx(1.00012)
     assert gas.opts["connect"] == "finite" and gas.opts["symbol"] is None
-    _, brake = plot.curves["temperature.temp_brake_bl"].getData()
+    _, brake = plot.curves["corner_bl.temp_brake_bl"].getData()
     assert brake is not None and int(np.isnan(brake).sum()) == 15
     assert plot.plot_item.getAxis("bottom").labelText == "Time since Central boot (s)"
     assert plot.plot_item.getAxis("left").labelText == "Value (mixed units)"
     assert [m.value() for m in plot.markers] == pytest.approx([1.0, 1.3, 5.0009, 6.5009, 9.23])
     rows = view.selected_table.rowCount()
     assert rows == 2
-    assert table_text(view.selected_table, 1, 4) == "15 (SENSOR_FAULT x15)"
+    assert table_text(view.selected_table, 0, 4) == "15 (SENSOR_FAULT x15)"
 
 
 def test_unavailable_channel_is_never_drawn_as_zero(window: MainWindow) -> None:
     window.load_csv(DEMO)
     view = view_of(window)
-    check(view, "temperature.temp_brake_br")
-    curve = view.plot.curves["temperature.temp_brake_br"]
+    check(view, "corner_br.temp_brake_br")
+    curve = view.plot.curves["corner_br.temp_brake_br"]
     _, ys = curve.getData()
     assert ys is not None and np.all(np.isnan(ys))
     assert "(no data: NOT_FITTED)" in str(curve.name())
@@ -161,13 +161,13 @@ def test_unavailable_channel_is_never_drawn_as_zero(window: MainWindow) -> None:
 def test_discrete_scaled_and_sparse_channels(window: MainWindow) -> None:
     window.load_csv(FIXTURE)
     view = view_of(window)
-    check(view, "central.gps_latitude", "central.gps_fix", "imu.imu_ch_accel_z")
+    check(view, "central.gps_latitude", "central.gps_fix", "central.imu_ch_accel_z")
     plot = view.plot
     _, latitude = plot.curves["central.gps_latitude"].getData()
     assert latitude is not None and latitude[0] == pytest.approx(30.284987)
     assert "[deg]" in str(plot.curves["central.gps_latitude"].name())
     assert plot.curves["central.gps_fix"].opts["stepMode"] == "right"
-    assert plot.curves["imu.imu_ch_accel_z"].opts["symbol"] == "o"
+    assert plot.curves["central.imu_ch_accel_z"].opts["symbol"] == "o"
     names = [table_text(view.selected_table, r, 0) for r in range(view.selected_table.rowCount())]
     latitude_row = names.index("central.GPS_LATITUDE")
     assert table_text(view.selected_table, latitude_row, 5) == "30.285"
@@ -218,7 +218,7 @@ def test_filter_hides_unmatched_signals_and_empty_groups(window: MainWindow) -> 
     shown = [g.text(0) for g in groups if g is not None and not g.isHidden()]
     assert shown == ["powertrain"]
     browser.filter.setText("heartbeat.err")
-    assert sum(not item.isHidden() for item in browser._items.values()) == 5
+    assert sum(not item.isHidden() for item in browser._items.values()) == 7
     browser.filter.clear()
     assert all(not item.isHidden() for item in browser._items.values())
     browser.set_checked("does.not.exist", True)
@@ -227,7 +227,7 @@ def test_filter_hides_unmatched_signals_and_empty_groups(window: MainWindow) -> 
 def test_tooltips_describe_availability_and_clock(window: MainWindow) -> None:
     window.load_csv(FIXTURE)
     items = view_of(window).browser._items
-    assert "unavailable: NOT_FITTED x1" in items["temperature.temp_cvt"].toolTip(0)
+    assert "unavailable: NOT_FITTED x1" in items["powertrain.temp_cvt"].toolTip(0)
     assert "own clock" in items["stress.stress_3.node-clock"].toolTip(0)
     assert "unit: deg*1e-7" in items["central.gps_latitude"].toolTip(0)
 
@@ -235,7 +235,7 @@ def test_tooltips_describe_availability_and_clock(window: MainWindow) -> None:
 def test_readout_shows_values_reasons_and_gaps(window: MainWindow) -> None:
     window.load_csv(DEMO)
     view = view_of(window)
-    check(view, "driver_input.gas_pedal", "temperature.temp_brake_bl", "temperature.temp_brake_br")
+    check(view, "driver_input.gas_pedal", "corner_bl.temp_brake_bl", "corner_br.temp_brake_br")
     view.plot.show_readout(5_200_000)
     text = view.plot.readout.text()
     assert "t = 5.200000 s" in text and "SENSOR_FAULT" in text and "NOT_FITTED" in text

@@ -1,7 +1,7 @@
 """Reader for firmware ``.lbrlog`` session logs (log format version 1).
 
 The format is defined by the firmware's ``docs/protocol.md`` ("Log format",
-protocol version 4) and pinned by its ``dev/tests/fixtures/session.lbr``. A log
+protocol version 6) and pinned by its ``dev/tests/fixtures/session.lbr``. A log
 is a sequence of self-delimiting records::
 
     record := 0xA5 0x5A  type u8  flags u8 (=0)  len u16  payload[len]  crc32 u32
@@ -46,7 +46,7 @@ from ..core.lbr_session import NODE_CLOCK, SHARED_CLOCK
 from ..core.lifecycle import CancellationToken
 
 LOG_FORMAT_VERSION = 1
-PROTOCOL_VERSION = 4
+PROTOCOL_VERSION = 6
 
 SYNC0, SYNC1 = 0xA5, 0x5A
 HEADER = 6
@@ -285,7 +285,7 @@ class Catalog:
 
     @classmethod
     def bundled(cls) -> Catalog:
-        """The catalog this dashboard ships with (protocol version 4)."""
+        """The catalog this dashboard ships with (protocol version 6)."""
 
         from .lbr_catalog_data import CATALOG_JSON
 

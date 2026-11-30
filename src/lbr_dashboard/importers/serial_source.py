@@ -1,4 +1,4 @@
-"""Read-only live source for the firmware's USB serial link (protocol version 4).
+"""Read-only live source for the firmware's USB serial link (protocol version 6).
 
 The Central streams COBS-framed transport packets on its USB-UART at 921600
 baud (``docs/protocol.md``, "Transport packets"); they carry the raw CAN frames
@@ -62,6 +62,7 @@ from .lbr_stream import (
 )
 from .lbrlog import (
     HEALTH_FIELDS,
+    PROTOCOL_VERSION,
     REC_CAN_FRAME,
     REC_KEY,
     Catalog,
@@ -253,7 +254,7 @@ class LiveDecoder:
             tuple(descriptors),
             metadata={
                 "format": "lbr_usb_stream",
-                "protocol_version": 4,
+                "protocol_version": PROTOCOL_VERSION,
                 "catalog_hash": catalog.hash,
                 "catalog_origin": catalog.origin,
                 "outputs": tuple(output.name for output in outputs),

@@ -32,3 +32,6 @@ the script, and run `cargo test -p lbr-core`.
 | `session.lbr` | `c2f5ddfeac1056e663d1a25077c88a4f1678801dee37baaac132c6acf518e113` |
 | `stream_usb.bin` | `ffccd937c65006dd22863f256228f17bde595ad0528ed7d2cf2b7adb25bb5473` |
 | `stream_usb.json` | `cdbb22ae9521e4fd8f3cbff4929e9432f566aafbc84ce818f938be0907afdafb` |
+
+Kept after protocol 6: `tests/fixtures.rs` (`protocol_5_logs_still_open`) checks that
+protocol 5 logs still open and export exactly as that firmware decoded them.

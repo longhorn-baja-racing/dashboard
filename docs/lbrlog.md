@@ -21,7 +21,7 @@ To try it without a car, open the firmware's golden log
 `dev/tests/fixtures/session.lbr` (the dashboard keeps it as hex text in
 `tests/fixtures/lbr/session.lbr.hex`; its README shows how to write it out).
 
-The format is `.lbrlog` log format version 1 of protocol version 4, defined
+The format is `.lbrlog` log format version 1 of protocol version 6, defined
 in the firmware's `docs/protocol.md` ("Log format") and pinned by its
 `dev/tests/fixtures/session.lbr`. The reader is
 `src/lbr_dashboard/importers/lbrlog.py` (stdlib and numpy only); the mapping
@@ -56,7 +56,7 @@ onto generic signals is `src/lbr_dashboard/importers/lbrlog_source.py`.
 ### Signal catalog
 
 The dashboard ships the catalog of the firmware it was tested with
-(`catalog_hash` 580578432). A log names its catalog in its SESSION record. If
+(`catalog_hash` 2463738625, protocol version 6). A log names its catalog in its SESSION record. If
 the log was written by firmware with a different catalog, put that firmware's
 `catalog.json` (from `dev/tests/fixtures/` or the build) next to the log file
 and open it again; a catalog whose content does not match its own hash is
